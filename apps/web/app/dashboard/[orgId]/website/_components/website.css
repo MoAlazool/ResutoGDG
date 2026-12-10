@@ -157,3 +157,12 @@
 @media (max-width:1100px){.ws-studio[data-workspace=optimize] .rui-workspace[data-start]:not([data-end]){grid-template-columns:minmax(0,1fr)}
   .ws-studio[data-workspace=optimize] .rui-workspace-main{min-block-size:60dvh}}
 @media (max-width:700px){.ws-alt-row{grid-template-columns:64px minmax(0,1fr)}.ws-alt-row .field{grid-column:1 / -1}.ws-opt-dl>div{grid-template-columns:minmax(0,1fr)}}
+
+.ws-code-editor{
+  width:100%;
+  resize:vertical;
+  font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+  font-size:12px;
+  line-height:1.55;
+  tab-size:2;
+}
