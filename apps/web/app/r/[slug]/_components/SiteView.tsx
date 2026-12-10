@@ -12,6 +12,7 @@ import { LanguageToggle } from '@/lib/i18n/client';
 import {
   acceptsOrders, acceptsReservations, altOf, clock, DAY_KEYS, discountPercent, heroCopy, loc, openingHours, pickName, price, promotionLabel, showsDemoStory, type SiteLocale, type T,
 } from './site-utils';
+import { SectionCode } from './SectionCode';
 import './site.css';
 
 type Section = PublicSiteSection;
@@ -113,6 +114,9 @@ function Block({ s, ctx }: { s: Section; ctx: Ctx }) {
 
 function SectionView({ s, ctx }: { s: Section; ctx: Ctx }): ReactNode {
   const smash = ctx.site.template === 'smash';
+  if (s.content.code && (s.kind === 'offers' || s.kind === 'custom')) {
+    return <SectionCode section={s} locale={ctx.locale} title={ctx.t(`studio.kind.${s.kind}`)} />;
+  }
   switch (s.kind) {
     case 'hero': return smash ? <SmashHero s={s} ctx={ctx} /> : <OliveHero s={s} ctx={ctx} />;
     case 'about': return <About s={s} ctx={ctx} />;

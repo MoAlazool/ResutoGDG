@@ -189,7 +189,7 @@ export const mcpToolInputs = {
   draft_website_change: withControls({
     sectionId: uuid.optional().describe('Edit this section (id from get_website_draft). Omit to add a new section.'),
     kind: z.enum(SECTION_KINDS).optional().describe('New sections: the section kind'),
-    content: sectionContent.optional().describe('Localized text is {"en": "...", "ar": "..."}; productIds must be this restaurant\'s menu items'),
+    content: sectionContent.optional().describe('Localized text is {"en": "...", "ar": "..."}; productIds must be this restaurant\'s menu items. For bespoke design requests on an offers or custom section, write content.code.html and content.code.css. {{headline}}, {{body}} and {{#products}}…{{/products}} are supported. Inside the loop use {{name}}, {{description}}, {{price}} and {{#discount}}…{{oldPrice}}…{{/discount}}. Bind prices to these tokens. Code is HTML/CSS only, scripts and network access are disabled. Preserve other content fields and save to the draft for Studio preview.'),
     isVisible: z.boolean().optional(),
   }).superRefine((v, ctx) => {
     if (v.sectionId) {

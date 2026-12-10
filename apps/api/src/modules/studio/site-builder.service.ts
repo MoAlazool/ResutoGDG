@@ -100,7 +100,7 @@ export class SiteBuilderService {
 
     // 21-STUDIO sections: offers show their chosen dishes (orderable ones, in the owner's order) and the badge of a live
     // promotion named by code; the full menu lists every orderable dish by category.
-    const offerSections = sections.filter((s) => s.kind === 'offers' && s.content?.productIds?.length);
+    const offerSections = sections.filter((s) => (s.kind === 'offers' || (s.kind === 'custom' && s.content?.code)) && s.content?.productIds?.length);
     const offerIds = [...new Set(offerSections.flatMap((s) => s.content.productIds ?? []))];
     const offerRows = offerIds.length ? await this.orderable(tx, orgId, { ids: offerIds, limit: offerIds.length, skipBranches: [] }) : [];
     const offerById = new Map(offerRows.map((r) => [r.id as string, toProduct(r)]));
@@ -157,7 +157,7 @@ export class SiteBuilderService {
             ...s.content,
             media: s.content?.mediaId && media.get(s.content.mediaId) ? media.get(s.content.mediaId)! : null,
             gallery: (s.content?.mediaIds ?? []).map((id) => media.get(id)).filter((m): m is { url: string; alt: string | null; altAr: string | null } => !!m),
-            ...(s.kind === 'offers' ? { products: (s.content?.productIds ?? []).map((id) => offerById.get(id)).filter((p): p is PublicSiteProduct => !!p) } : {}),
+            ...(s.kind === 'offers' || (s.kind === 'custom' && s.content?.code) ? { products: (s.content?.productIds ?? []).map((id) => offerById.get(id)).filter((p): p is PublicSiteProduct => !!p) } : {}),
             ...((s.kind === 'offers' || s.kind === 'promo_banner')
               ? { promotion: s.content?.promotionCode ? promotions.get(String(s.content.promotionCode).toLowerCase()) ?? null : null } : {}),
             ...(s.kind === 'menu_full' ? { menu: fullMenus.get(s.id) ?? [] } : {}),

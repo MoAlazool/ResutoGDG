@@ -1,7 +1,7 @@
 import { CHANGE_OPS, changeOpInputs, type ChangeOpInput } from '@resuto/contracts';
 import type { TenantContext } from '../../../common/auth/context';
 import type { Tx } from '../../../common/db/db.service';
-import { notFound } from '../../../common/errors/domain-error';
+import { conflict, notFound } from '../../../common/errors/domain-error';
 import type { StudioService } from '../../studio/studio.service';
 import { isoOrNull, type OpHandler } from '../op-handler';
 
@@ -122,7 +122,13 @@ export function websiteOps(deps: { studio: StudioService }): OpHandler[] {
         after: { publishedRevision: next },
       };
     },
-    async applyLocal(tx, ctx, input) {
+    async applyLocal(tx, ctx, input, run) {
+      if (run.origin === 'mcp') {
+        const coded = await tx.maybeOne(
+          `select 1 from website_sections where org_id = $1 and is_visible
+             and jsonb_typeof(content->'code') = 'object' limit 1`, [ctx.orgId]);
+        if (coded) throw conflict('owner_approval_required', 'Preview the custom code in Studio and publish from Studio.');
+      }
       return deps.studio.publishTx(tx, ctx, input.note ?? null);
     },
   };

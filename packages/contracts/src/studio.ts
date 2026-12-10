@@ -61,7 +61,15 @@ export type SectionLayout = z.infer<typeof sectionLayout>;
 /** An offer code (promotions.code) a section shows; the badge comes from that promotion when it is live. */
 export const sectionPromotionCode = z.string().trim().regex(/^[A-Za-z0-9_-]{3,32}$/, '3–32 letters, digits, - or _');
 
+export const sectionCode = z.object({
+  html: z.string().trim().min(1).max(12000),
+  css: z.string().max(8000).default(''),
+  desktopHeight: z.number().int().min(160).max(2400).default(520),
+  mobileHeight: z.number().int().min(160).max(3200).default(720),
+}).strict();
+
 export const sectionContent = z.object({
+  code: sectionCode.nullable().optional(),
   eyebrow: studioText(60).optional(),
   headline: studioText(140).optional(),
   body: studioText(2000).optional(),

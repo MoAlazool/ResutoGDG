@@ -246,3 +246,6 @@
   .site-block[data-mobile-columns="2"] :is(.dish-grid,.bg-grid){grid-template-columns:repeat(2,minmax(0,1fr))}
   .site-block[data-mobile-columns="2"] .bg-card{display:block}
 }
+
+.studio-code-section{display:block;width:100%;height:var(--code-desktop-height);border:0}
+@media(max-width:768px){.studio-code-section{height:var(--code-mobile-height)}}

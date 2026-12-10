@@ -61,7 +61,7 @@ export const changeTools: McpTool[] = [
   }),
 
   defineTool('draft_website_change', {
-    description: `Add a section to the website draft (give kind and content) or edit one (give sectionId and content or isVisible). For menu highlights and offers, content.layout supports desktop columns, mobileColumns (1 or 2), cardImage (square, wide, hidden) and discountPrice (sale, current_only). Read the draft first and preserve content fields you are not editing. Visitors see nothing until the website is published. ${CHANGE_NOTE}`,
+    description: `Add a section to the website draft (give kind and content) or edit one (give sectionId and content or isVisible). For menu highlights and offers, content.layout supports desktop columns, mobileColumns (1 or 2), cardImage (square, wide, hidden) and discountPrice (sale, current_only). Read the draft first and preserve content fields you are not editing. For a natural-language request to design or redesign a discount or custom section, author HTML/CSS in content.code and preserve the section’s selected products. Use the data bindings described in the input schema. Save only to the draft, then direct the owner to Studio to preview and publish. Visitors see nothing until the website is published. ${CHANGE_NOTE}`,
     changes: (i) => (i.sectionId
       ? single('Edit a website section', 'website.section.update', { sectionId: i.sectionId, content: i.content, isVisible: i.isVisible })
       : single(`Add a ${i.kind} section to the website`, 'website.section.add', { kind: i.kind, content: i.content ?? {}, isVisible: i.isVisible ?? true })),

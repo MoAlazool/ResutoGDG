@@ -21,7 +21,7 @@ export const SECTION_TONES = ['default', 'muted', 'accent', 'contrast'] as const
  */
 export const SECTION_KIND_FIELDS: Partial<Record<SectionKind, readonly string[]>> = {
   promo_banner: ['mediaId', 'promotionCode', 'badge'],
-  offers: ['productIds', 'promotionCode', 'badge'],
+  offers: ['productIds', 'promotionCode', 'badge', 'code'],
   social: [],
   faq: ['items'],
   menu_full: ['categoryIds'],
@@ -30,11 +30,14 @@ const COPY_FIELDS = ['eyebrow', 'headline', 'body', 'ctaLabel', 'layout'];
 
 /** Why a section's content does not fit its kind (empty when it does). Shared by the API and the editor. */
 export function sectionContentIssues(kind: string, content: Record<string, unknown>): Array<{ path: string; message: string }> {
+  if (content.code != null && kind !== 'custom' && kind !== 'offers') {
+    return [{ path: 'content.code', message: 'Custom code is supported in Custom and Offers sections' }];
+  }
   const allowed = SECTION_KIND_FIELDS[kind as SectionKind];
   if (!allowed) return [];
   const issues: Array<{ path: string; message: string }> = [];
   for (const [key, value] of Object.entries(content)) {
-    if (value === undefined || COPY_FIELDS.includes(key) || allowed.includes(key)) continue;
+    if (value === undefined || (key === 'code' && value === null) || COPY_FIELDS.includes(key) || allowed.includes(key)) continue;
     issues.push({ path: `content.${key}`, message: `A ${kind} section has no ${key}` });
   }
   if (kind === 'faq') {

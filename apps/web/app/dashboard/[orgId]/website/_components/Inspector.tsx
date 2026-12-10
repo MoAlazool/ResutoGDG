@@ -39,6 +39,7 @@ export function Inspector({ studio, mode, onMode, initialSiteTab }: { studio: St
 const COPY_KINDS_CTA = new Set(['hero', 'reservations', 'ordering', 'promo_banner']);
 const MEDIA_KINDS = new Set(['hero', 'about', 'custom', 'promo_banner']);
 const PRODUCT_KINDS = new Set(['menu_highlights', 'offers']);
+const CODE_KINDS = new Set(['custom', 'offers']);
 const PROMO_KINDS = new Set(['offers', 'promo_banner']);
 
 function SectionInspector({ studio, section }: { studio: Studio; section: SectionRow }) {
@@ -75,7 +76,27 @@ function SectionInspector({ studio, section }: { studio: Studio; section: Sectio
                 <small className="fine">{t('studio.field.promotionCodeHint')}</small>
               </label>
             </>}
-            {PRODUCT_KINDS.has(kind) && <ProductPicker orgId={studio.orgId} value={c.productIds ?? []} onChange={(ids) => set('productIds', ids)} hint={kind === 'offers' ? t('studio.field.offersHint') : t('studio.field.productsHint')} />}
+            {(PRODUCT_KINDS.has(kind) || (kind === 'custom' && c.code)) && <ProductPicker orgId={studio.orgId} value={c.productIds ?? []} onChange={(ids) => set('productIds', ids)} hint={kind === 'offers' ? t('studio.field.offersHint') : t('studio.field.productsHint')} />}
+            {CODE_KINDS.has(kind) && (
+              <details open={c.code ? true : undefined}>
+                <summary>{t('studio.code.title')}</summary>
+                <p className="fine">{t('studio.code.hint')}</p>
+                {c.code ? <>
+                  <label className="field"><span>HTML</span>
+                    <textarea className="input" dir="ltr" rows={10} maxLength={12000} value={c.code.html}
+                      onChange={(e) => set('code', { ...c.code!, html: e.target.value })} />
+                  </label>
+                  <label className="field"><span>CSS</span>
+                    <textarea className="input" dir="ltr" rows={8} maxLength={8000} value={c.code.css}
+                      onChange={(e) => set('code', { ...c.code!, css: e.target.value })} />
+                  </label>
+                  <button type="button" className="btn btn-sm" onClick={() => set('code', null)}>{t('studio.code.remove')}</button>
+                </> : <button type="button" className="btn btn-sm" onClick={() => set('code', {
+                  html: '<section><h2>{{headline}}</h2>{{#products}}<article><h3>{{name}}</h3>{{#discount}}<s>{{oldPrice}}</s>{{/discount}} <strong>{{price}}</strong></article>{{/products}}</section>',
+                  css: 'section{padding:24px}s{color:#a52821;margin-inline-end:8px}', desktopHeight: 520, mobileHeight: 720,
+                })}>{t('studio.code.enable')}</button>}
+              </details>
+            )}
             {(kind === 'testimonials' || kind === 'faq') && <ItemsField kind={kind} value={c.items ?? []} onChange={(items) => set('items', items)} />}
             {kind === 'gallery' && <GalleryField orgId={studio.orgId} media={studio.state.media} value={c.mediaIds ?? []} onChange={(ids) => set('mediaIds', ids)} />}
             {kind === 'menu_full' && <CategoryPicker orgId={studio.orgId} value={c.categoryIds ?? []} onChange={(ids) => set('categoryIds', ids)} />}
@@ -113,7 +134,7 @@ function SectionInspector({ studio, section }: { studio: Studio; section: Sectio
       {issues.length > 0 && <Notice tone="warn">{issues.map((i) => i.message).join(' · ')}</Notice>}
       {studio.canWrite && (
         <div className="row gap-6">
-          <button type="button" className="btn btn-primary" disabled={!dirty || issues.length > 0} onClick={save}>{t('studio.ws.apply')}</button>
+          <button type="button" className="btn btn-primary" disabled={!dirty || issues.length > 0 || Boolean(c.code && !c.code.html.trim())} onClick={save}>{t('studio.ws.apply')}</button>
           <button type="button" className="btn btn-ghost" disabled={!dirty} onClick={() => setC(section.content)}>{t('studio.ws.discard')}</button>
         </div>
       )}
