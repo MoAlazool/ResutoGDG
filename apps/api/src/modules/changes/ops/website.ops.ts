@@ -78,7 +78,20 @@ export function websiteOps(deps: { studio: StudioService }): OpHandler[] {
     async preview(tx, ctx, input, snap) {
       const s = await section(tx, ctx, input.sectionId, false);
       const changes = [];
-      if (input.content !== undefined) changes.push({ label: `${s.kind} section content`, before: headline(snap.before?.content as any) || '(content)', after: headline(input.content as any) || '(new content)' });
+      if (input.content !== undefined) {
+        const beforeContent = snap.before?.content as SectionUpdate['content'];
+        changes.push({ label: `${s.kind} section content`, before: headline(beforeContent) || '(content)', after: headline(input.content) || '(new content)' });
+        const before = beforeContent?.layout;
+        const after = input.content.layout;
+        for (const [field, label] of [
+          ['columns', 'Desktop columns'], ['mobileColumns', 'Mobile columns'],
+          ['cardImage', 'Card images'], ['discountPrice', 'Discounted prices'],
+        ] as const) {
+          if (before?.[field] !== after?.[field]) {
+            changes.push({ label, before: String(before?.[field] ?? 'template'), after: String(after?.[field] ?? 'template') });
+          }
+        }
+      }
       if (input.isVisible !== undefined) changes.push({ label: `${s.kind} section visible`, before: snap.before?.isVisible ? 'yes' : 'no', after: input.isVisible ? 'yes' : 'no' });
       return {
         summary: `Edit the ${s.kind} section of the website draft`, changes,

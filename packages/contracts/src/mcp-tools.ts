@@ -400,7 +400,7 @@ export const mcpToolOutputs = {
     websiteId: z.string(), draftRevision: z.number().int(), publishedRevision: z.number().int(), status: z.string(),
     sections: z.array(z.object({
       id: z.string(), kind: z.string(), position: z.number().int(), isVisible: z.boolean(),
-      headline: nullableString, productIds: z.array(z.string()), updatedAt: z.string(),
+      headline: nullableString, content: sectionContent, productIds: z.array(z.string()), updatedAt: z.string(),
     })),
   }),
   draft_website_change: changeSetToolOutput,

@@ -43,7 +43,7 @@ export const changeTools: McpTool[] = [
   }),
 
   defineTool('get_website_draft', {
-    description: 'The website draft: its sections (id, kind, headline, visibility, featured menu items) and the draft and published revisions. Use the section ids with draft_website_change.',
+    description: 'The website draft: its sections (id, kind, headline, visibility, featured menu items and complete editable content) and the draft and published revisions. Use the section ids with draft_website_change.',
     async handler(tx, ctx) {
       const w = await tx.maybeOne<any>('select id, status, draft_revision, published_revision from websites where org_id = $1', [ctx.orgId]);
       if (!w) throw notFound('Website');
@@ -54,14 +54,14 @@ export const changeTools: McpTool[] = [
         websiteId: w.id, draftRevision: w.draft_revision, publishedRevision: w.published_revision, status: w.status,
         sections: rows.map((s) => ({
           id: s.id, kind: s.kind, position: s.sort_order, isVisible: s.is_visible, headline: headline(s.content),
-          productIds: Array.isArray(s.content?.productIds) ? s.content.productIds.map(String) : [], updatedAt: iso(s.updated_at)!,
+          content: s.content ?? {}, productIds: Array.isArray(s.content?.productIds) ? s.content.productIds.map(String) : [], updatedAt: iso(s.updated_at)!,
         })),
       };
     },
   }),
 
   defineTool('draft_website_change', {
-    description: `Add a section to the website draft (give kind and content) or edit one (give sectionId and content or isVisible). Visitors see nothing until the website is published. ${CHANGE_NOTE}`,
+    description: `Add a section to the website draft (give kind and content) or edit one (give sectionId and content or isVisible). For menu highlights and offers, content.layout supports desktop columns, mobileColumns (1 or 2), cardImage (square, wide, hidden) and discountPrice (sale, current_only). Read the draft first and preserve content fields you are not editing. Visitors see nothing until the website is published. ${CHANGE_NOTE}`,
     changes: (i) => (i.sectionId
       ? single('Edit a website section', 'website.section.update', { sectionId: i.sectionId, content: i.content, isVisible: i.isVisible })
       : single(`Add a ${i.kind} section to the website`, 'website.section.add', { kind: i.kind, content: i.content ?? {}, isVisible: i.isVisible ?? true })),

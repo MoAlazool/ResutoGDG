@@ -91,10 +91,21 @@ function SectionInspector({ studio, section }: { studio: Studio; section: Sectio
             <SegmentedControl size="sm" label={t('studio.layout.tone')} value={layout.tone ?? 'default'} onChange={(v) => setLayout({ tone: v === 'default' ? undefined : v })}
               options={SECTION_TONES.map((v) => ({ value: v, label: t(`studio.layout.tone.${v}`) }))} />
             {(PRODUCT_KINDS.has(kind) || kind === 'menu_full') && (
-              <SegmentedControl size="sm" label={t('studio.layout.columns')} value={String(layout.columns ?? 3) as '2' | '3' | '4'}
-                onChange={(v) => setLayout({ columns: v === '3' ? undefined : (Number(v) as 2 | 4) })}
-                options={(['2', '3', '4'] as const).map((v) => ({ value: v, label: v }))} />
+              <SegmentedControl size="sm" label={t('studio.layout.columns')} value={layout.columns === undefined ? 'default' : String(layout.columns) as '2' | '3' | '4'}
+                onChange={(v) => setLayout({ columns: v === 'default' ? undefined : Number(v) as 2 | 3 | 4 })}
+                options={(['default', '2', '3', '4'] as const).map((v) => ({ value: v, label: v === 'default' ? t('studio.layout.default') : v }))} />
             )}
+            {PRODUCT_KINDS.has(kind) && <>
+              <SegmentedControl size="sm" label={t('studio.layout.mobileColumns')} value={layout.mobileColumns === undefined ? 'default' : layout.mobileColumns === 1 ? '1' : '2'}
+                onChange={(v) => setLayout({ mobileColumns: v === 'default' ? undefined : v === '1' ? 1 : 2 })}
+                options={(['default', '1', '2'] as const).map((v) => ({ value: v, label: v === 'default' ? t('studio.layout.default') : v }))} />
+              <SegmentedControl size="sm" label={t('studio.layout.cardImage')} value={layout.cardImage ?? 'default'}
+                onChange={(v) => setLayout({ cardImage: v === 'default' ? undefined : v })}
+                options={(['default', 'square', 'wide', 'hidden'] as const).map((v) => ({ value: v, label: t(v === 'default' ? 'studio.layout.default' : `studio.layout.image.${v}`) }))} />
+              <SegmentedControl size="sm" label={t('studio.layout.discountPrice')} value={layout.discountPrice ?? 'default'}
+                onChange={(v) => setLayout({ discountPrice: v === 'default' ? undefined : v })}
+                options={(['default', 'sale', 'current_only'] as const).map((v) => ({ value: v, label: t(v === 'default' ? 'studio.layout.default' : `studio.layout.price.${v}`) }))} />
+            </>}
             <p className="fine m-0">{t('studio.layout.hint')}</p>
           </div>
         )}

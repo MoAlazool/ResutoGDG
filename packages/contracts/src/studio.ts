@@ -52,6 +52,9 @@ export const sectionLayout = z.object({
   spacing: z.enum(SECTION_SPACINGS).optional(),
   tone: z.enum(SECTION_TONES).optional(),
   columns: z.union([z.literal(2), z.literal(3), z.literal(4)]).optional(),
+  mobileColumns: z.union([z.literal(1), z.literal(2)]).optional(),
+  cardImage: z.enum(['square', 'wide', 'hidden']).optional(),
+  discountPrice: z.enum(['sale', 'current_only']).optional(),
 }).strict();
 export type SectionLayout = z.infer<typeof sectionLayout>;
 

@@ -105,7 +105,7 @@ function Block({ s, ctx }: { s: Section; ctx: Ctx }) {
   return (
     <div className="site-block" data-sid={ctx.preview ? s.id : undefined} data-kind={ctx.preview ? s.kind : undefined} data-diff={mark}
       data-diff-label={mark ? ctx.t(`studio.site.diff.${mark}`) : undefined}
-      data-align={layout?.align} data-spacing={layout?.spacing} data-tone={layout?.tone} data-columns={layout?.columns}>
+      data-align={layout?.align} data-spacing={layout?.spacing} data-tone={layout?.tone} data-columns={layout?.columns} data-mobile-columns={layout?.mobileColumns} data-card-image={layout?.cardImage}>
       {view ?? (ctx.preview ? <p className="site-empty-block">{ctx.t('studio.site.emptyBlock')}</p> : null)}
     </div>
   );
@@ -258,11 +258,11 @@ function OliveMenu({ s, ctx }: { s: Section; ctx: Ctx }) {
             const inner = (
               <>
                 {/* The card's CSS box is square (aspect-ratio: 1), so no width/height attributes: they would set its height. */}
-                <DishImage url={m.imageUrl} srcSet={dishSrcSet(m)} sizes={DISH_SIZES.siteCard} name={name} englishName={m.name} />
+                {s.content.layout?.cardImage !== 'hidden' && <DishImage url={m.imageUrl} srcSet={dishSrcSet(m)} sizes={DISH_SIZES.siteCard} name={name} englishName={m.name} />}
                 <div className="dish-body">
                   <h3>{name}</h3>
                   {!olive && desc && <p>{desc}</p>}
-                  <strong><bdi>{price(m.priceMinor, m.currency, locale)}</bdi></strong>
+                  <CardPrice p={m} ctx={ctx} mode={s.content.layout?.discountPrice} />
                 </div>
               </>
             );
@@ -290,13 +290,13 @@ function SmashMenu({ s, ctx }: { s: Section; ctx: Ctx }) {
             const desc = pickName(locale, m.description, m.descriptionAr);
             return (
               <article key={m.id} className="bg-card">
-                <div className="bg-art"><PublicDishImage url={m.imageUrl} srcSet={dishSrcSet(m)} sizes={DISH_SIZES.storefrontCard} name={name} englishName={m.name} /></div>
+                {s.content.layout?.cardImage !== 'hidden' && <div className="bg-art"><PublicDishImage url={m.imageUrl} srcSet={dishSrcSet(m)} sizes={DISH_SIZES.storefrontCard} name={name} englishName={m.name} /></div>}
                 <div className="bg-body">
                   <div className="bg-tagrow">{m.dietary.includes('vegetarian') && <span className="bg-tag veg">{t('studio.site.veggie')}</span>}</div>
                   <h3>{name}</h3>
                   {desc && <p>{desc}</p>}
                   <div className="bg-foot">
-                    <span className="bg-price">{price(m.priceMinor, m.currency, locale)}</span>
+                    <span className="bg-price"><CardPrice p={m} ctx={ctx} mode={s.content.layout?.discountPrice} /></span>
                     {acceptsOrders(site) && <a className="bg-add" href={ctx.links.order}><span aria-hidden>+</span> {t('studio.site.order')}</a>}
                   </div>
                 </div>
@@ -490,20 +490,34 @@ function PromoBanner({ s, ctx }: { s: Section; ctx: Ctx }) {
   );
 }
 
-function OfferCard({ p, ctx, fallback }: { p: PublicSiteProduct; ctx: Ctx; fallback: string | null }) {
+type CardLayout = NonNullable<Section['content']['layout']>;
+
+function CardPrice({ p, ctx, mode, showCompareAt = false }: {
+  p: PublicSiteProduct; ctx: Ctx; mode?: CardLayout['discountPrice']; showCompareAt?: boolean;
+}) {
+  const { locale, t } = ctx;
+  const was = p.compareAtMinor;
+  const showOldPrice = was != null && was > p.priceMinor && (mode === 'sale' || (mode === undefined && showCompareAt));
+  return (
+    <span className="site-offer-price" data-price-style={mode}>
+      {showOldPrice && mode === 'sale' && <s><span className="sr-only">{t('studio.site.was')} </span><bdi>{price(was, p.currency, locale)}</bdi></s>}
+      <strong><bdi>{price(p.priceMinor, p.currency, locale)}</bdi></strong>
+      {showOldPrice && mode !== 'sale' && <s><span className="sr-only">{t('studio.site.was')} </span><bdi>{price(was, p.currency, locale)}</bdi></s>}
+    </span>
+  );
+}
+
+function OfferCard({ p, ctx, fallback, layout }: { p: PublicSiteProduct; ctx: Ctx; fallback: string | null; layout?: CardLayout }) {
   const { locale, t, site } = ctx;
   const name = pickName(locale, p.name, p.nameAr);
   const pct = discountPercent(p);
   const inner = (
     <>
-      <DishImage url={p.imageUrl} srcSet={dishSrcSet(p)} sizes={DISH_SIZES.siteCard} name={name} englishName={p.name} />
+      {layout?.cardImage !== 'hidden' && <DishImage url={p.imageUrl} srcSet={dishSrcSet(p)} sizes={DISH_SIZES.siteCard} name={name} englishName={p.name} />}
       {(pct !== null || fallback) && <span className="site-badge site-badge-float">{pct !== null ? t('studio.site.percentOff', { pct }) : fallback}</span>}
       <div className="dish-body">
         <h3>{name}</h3>
-        <p className="site-offer-price">
-          <strong><bdi>{price(p.priceMinor, p.currency, locale)}</bdi></strong>
-          {pct !== null && <s><span className="sr-only">{t('studio.site.was')} </span><bdi>{price(p.compareAtMinor!, p.currency, locale)}</bdi></s>}
-        </p>
+        <CardPrice p={p} ctx={ctx} mode={layout?.discountPrice} showCompareAt />
       </div>
     </>
   );
@@ -527,7 +541,7 @@ function Offers({ s, ctx }: { s: Section; ctx: Ctx }) {
       </div>
       {loc(s.content.body, locale) && <p className="site-prose">{loc(s.content.body, locale)}</p>}
       <PromoChip ctx={ctx} s={s} />
-      {products.length > 0 && <div className="dish-grid">{products.map((p) => <OfferCard key={p.id} p={p} ctx={ctx} fallback={promo} />)}</div>}
+      {products.length > 0 && <div className="dish-grid">{products.map((p) => <OfferCard key={p.id} p={p} ctx={ctx} fallback={promo} layout={s.content.layout} />)}</div>}
     </section>
   );
 }
