@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { preload } from 'react-dom';
 import { menuBudget, plausible, requestStartedAt, serverRead, within } from '@/components/guest/server';
+import { loadSite } from '../../../r/[slug]/_components/load-site';
 import { WebOrderExperience, type WebMenu } from '../WebOrderExperience';
 
 export const metadata: Metadata = { title: 'Order online' };
@@ -22,10 +23,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const { branch } = await searchParams;
   if (!plausible(slug)) notFound();
   const code = typeof branch === 'string' && /^[a-z0-9-]{1,40}$/.test(branch) ? branch : undefined;
-  const menu = await within(serverRead<WebMenu>(`/public/order/${encodeURIComponent(slug)}${code ? `?branch=${code}` : ''}`, { revalidate: 30, tags: [`menu:${slug}`] }),
-    menuBudget(started));
+  const [published, menu] = await Promise.all([loadSite(slug).catch(() => null), within(serverRead<WebMenu>(`/public/order/${encodeURIComponent(slug)}${code ? `?branch=${code}` : ''}`, { revalidate: 30, tags: [`menu:${slug}`] }),
+    menuBudget(started))]);
   if (menu.status === 'missing') notFound();
   // The restaurant's own cover, when it has one (never a stock or another restaurant's photo).
   if (menu.status === 'ok' && menu.data.cover) preload(menu.data.cover, { as: 'image', fetchPriority: 'high' });
-  return <WebOrderExperience slug={slug} branchCode={code} initialMenu={menu.status === 'ok' ? menu.data : null} />;
+  return <WebOrderExperience design={published?.guestPages?.order} slug={slug} branchCode={code} initialMenu={menu.status === 'ok' ? menu.data : null} />;
 }

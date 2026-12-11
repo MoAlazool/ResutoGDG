@@ -62,4 +62,4 @@ export function syncStyles(from: Document, to: Document): { added: number; remov
 }
 
 /** The canvas copy the site renderer needs: Studio site and section names and the social labels, plus the language switch. */
-export const CANVAS_MESSAGE_KEYS = /^(studio\.site\.|studio\.kind\.|core\.guest\.social\.|lang\.switch$)/;
+export const CANVAS_MESSAGE_KEYS = /^(studio\.site\.|studio\.kind\.|core\.guest\.|core\.allergen\.|core\.dietary\.|core\.web\.|lang\.switch$)/;

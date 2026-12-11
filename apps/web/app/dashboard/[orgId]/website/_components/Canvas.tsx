@@ -1,24 +1,31 @@
 'use client';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
-import type { PublicSite } from '@resuto/contracts';
+import type { PublicMenu, PublicSite } from '@resuto/contracts';
 import { Notice } from '@resuto/ui';
 import { LocaleProvider, useT } from '@/lib/i18n/client';
 import { formatMessage } from '@/lib/i18n/format-message';
 import { CANVAS_SANDBOX, CANVAS_SRCDOC, CANVAS_WIDTHS, syncStyles, targetOf, type CanvasDevice, type CanvasTarget } from '@/lib/studio-canvas';
+import { MenuBrowser, type Cart } from '@/components/guest/menu';
+import { GuestPageCode } from '@/components/guest/page-design';
+import { ConsumerHeader, Cover } from '@/components/guest/shell';
+import type { StudioPage } from './types';
 import { SiteView } from '@/app/r/[slug]/_components/SiteView';
 import { loadSiteCopy } from './site-copy';
 import './canvas-frame.css';
 
 type Messages = Record<string, string>;
+const PREVIEW_CART: Cart = {
+  items: [], count: 0, add() {}, addMany() {}, setQty() {}, clear() {}, lines: () => [],
+};
 
 /**
  * The canvas: the draft rendered by the site renderer inside a script-free, same-origin iframe (lib/studio-canvas.ts
  * explains why and how). The frame is laid out at the device's real width (desktop 1280, tablet 820, phone 390 px) and
  * scaled down to fit the pane, so the page reflows exactly as it will for guests (its media queries see that width).
  */
-export function Canvas({ site, locale, device, selected, onSelect, compare, label, onDocument, zoom = 'fit' }: {
-  site: PublicSite; locale: 'en' | 'ar'; device: CanvasDevice; selected: CanvasTarget | null; onSelect: (id: CanvasTarget | null) => void;
+export function Canvas({ site, page = 'home', guestMenu, locale, device, selected, onSelect, compare, label, onDocument, zoom = 'fit' }: {
+  site: PublicSite; page?: StudioPage; guestMenu?: PublicMenu | null; locale: 'en' | 'ar'; device: CanvasDevice; selected: CanvasTarget | null; onSelect: (id: CanvasTarget | null) => void;
   compare: 'before' | 'after' | null; label: string;
   /** fit: the device width scaled down to the pane; actual: 100 % (the pane scrolls sideways when narrower). */
   zoom?: 'fit' | 'actual';
@@ -118,7 +125,20 @@ export function Canvas({ site, locale, device, selected, onSelect, compare, labe
         <LocaleProvider locale={locale} messages={dict}>
           <div ref={root} className="canvas-root" lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'} data-compare={compare ?? undefined}
             data-site-selected={selected === 'site' || undefined} onClickCapture={onClick} onSubmitCapture={(e) => e.preventDefault()} onKeyDown={onKeyDown}>
-            <SiteView site={site} locale={locale} t={tr} preview />
+            {page === 'home' ? <SiteView site={site} locale={locale} t={tr} preview /> : guestMenu && (
+              <div className="gx">
+                <ConsumerHeader org={guestMenu.org} branch={guestMenu.branch} menuHref={null} reserveHref={null} />
+                {site.guestPages?.[page]?.code
+                  ? <GuestPageCode design={site.guestPages[page]!} menu={guestMenu} locale={locale} title={guestMenu.org.name} />
+                  : <Cover image={null} overline={locale === 'ar' ? guestMenu.org.nameAr ?? guestMenu.org.name : guestMenu.org.name}
+                    title={tr(page === 'menu' ? 'core.guest.menuOnly.title' : 'core.guest.cover.title')}
+                    body={tr(page === 'menu' ? 'core.guest.menuOnly.body' : 'core.guest.cover.body')} />}
+                <main className="gx-main">
+                  <MenuBrowser designPage={page} menu={guestMenu} design={site.guestPages?.[page]} cart={PREVIEW_CART}
+                    ordering={page === 'order' && (guestMenu.branch.acceptsPickup || guestMenu.branch.acceptsDelivery)} onOpen={() => undefined} />
+                </main>
+              </div>
+            )}
           </div>
         </LocaleProvider>,
         doc.body,

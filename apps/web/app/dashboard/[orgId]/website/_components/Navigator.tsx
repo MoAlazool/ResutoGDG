@@ -27,8 +27,8 @@ export function Navigator({ studio, tab, onTab }: { studio: Studio; tab: NavTab;
   return (
     <div className="ws-nav">
       <Tabs label={t('studio.ws.navigator')} value={tab} onChange={onTab} tabs={[
-        { key: 'pages', label: t('studio.ws.nav.pages') }, { key: 'sections', label: t('studio.ws.nav.sections') },
-        { key: 'assets', label: t('studio.ws.nav.assets') }, { key: 'templates', label: t('studio.ws.nav.templates') },
+        { key: 'pages', label: t('studio.ws.nav.pages') }, ...(studio.page === 'home' ? [{ key: 'sections' as const, label: t('studio.ws.nav.sections') }] : []),
+        { key: 'assets', label: t('studio.ws.nav.assets') }, ...(studio.page === 'home' ? [{ key: 'templates' as const, label: t('studio.ws.nav.templates') }] : []),
       ]} />
       {tab === 'pages' && <Pages studio={studio} />}
       {tab === 'sections' && <Sections studio={studio} />}
@@ -48,17 +48,19 @@ function Pages({ studio }: { studio: Studio }) {
   const slug = studio.state.publicPath.replace(/^\/r\//, '');
   const rows = [
     { key: 'home', label: t('studio.ws.page.home'), path: studio.state.publicPath, editable: true },
-    { key: 'menu', label: t('studio.ws.page.menu'), path: `/m/${slug}`, editable: false },
-    { key: 'order', label: t('studio.ws.page.order'), path: `/order/${slug}`, editable: false },
+    { key: 'menu', label: t('studio.ws.page.menu'), path: `/m/${slug}`, editable: true },
+    { key: 'order', label: t('studio.ws.page.order'), path: `/order/${slug}`, editable: true },
     { key: 'reserve', label: t('studio.ws.page.reserve'), path: `/reserve/${slug}`, editable: false },
-  ];
+  ] as const;
   return (
     <ul className="ws-list">
       {rows.map((r) => (
-        <li key={r.key} data-current={r.editable || undefined}>
-          <span className="ws-list-main"><strong>{r.label}</strong><code className="fine" dir="ltr">{r.path}</code></span>
-          {r.editable ? <span className="badge">{t('studio.ws.page.editing')}</span>
-            : <a className="btn btn-sm btn-ghost" href={r.path} target="_blank" rel="noopener">{t('studio.ws.page.open')} ↗</a>}
+        <li key={r.key} data-current={r.key === studio.page || undefined}>
+          {r.editable ? <button type="button" className="ws-list-main ws-list-pick" aria-pressed={r.key === studio.page} onClick={() => studio.selectPage(r.key)}>
+            <strong>{r.label}</strong><code className="fine" dir="ltr">{r.path}</code>
+          </button> : <span className="ws-list-main"><strong>{r.label}</strong><code className="fine" dir="ltr">{r.path}</code></span>}
+          {r.key === studio.page ? <span className="badge">{t('studio.ws.page.editing')}</span>
+            : !r.editable && <a className="btn btn-sm btn-ghost" href={r.path} target="_blank" rel="noopener">{t('studio.ws.page.open')} ↗</a>}
         </li>
       ))}
       <li><p className="fine m-0">{t('studio.ws.page.hint')}</p></li>

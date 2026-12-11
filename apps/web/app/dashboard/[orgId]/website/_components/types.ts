@@ -1,4 +1,4 @@
-import type { ChangeSetView, PublicSite, SectionContent, StudioAiPlan, WebsiteSeo, WebsiteTemplate, WebsiteTheme } from '@resuto/contracts';
+import type { ChangeSetView, GuestPageKind, PublicMenu, PublicSite, SectionContent, StudioAiPlan, WebsiteSeo, WebsiteTemplate, WebsiteTheme } from '@resuto/contracts';
 import type { CanvasDevice, CanvasTarget } from '@/lib/studio-canvas';
 import type { DraftHistory, HistoryEntry } from '@/lib/studio-history';
 
@@ -17,6 +17,8 @@ export interface SectionRow { id: string; kind: string; sortOrder: number; isVis
 export interface MediaItem { id: string; url: string; contentType: string; byteSize: number; alt: string | null; altAr: string | null; inUse: boolean; createdAt: string }
 export type Tr = (key: string, vars?: Record<string, string | number>) => string;
 
+export type StudioPage = 'home' | GuestPageKind;
+
 export type SaveState = 'saved' | 'saving' | 'unsaved' | 'error';
 export type InspectorMode = 'section' | 'site' | 'ai';
 /** The two Studio workspaces (22-STUDIO): designing the page, and optimizing it for search, answers and AI engines. */
@@ -30,6 +32,10 @@ export interface Studio {
   orgId: string;
   state: WebsiteState;
   preview: PublicSite | null;
+  page: StudioPage;
+  selectPage: (page: StudioPage) => void;
+  guestMenu: PublicMenu | null;
+  selectGuestBranch: (code: string) => void;
   canWrite: boolean;
   canPublish: boolean;
   selected: CanvasTarget | null;

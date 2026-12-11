@@ -19,19 +19,21 @@ export function StudioToolbar({ studio, save, onDevice, onLocale, onUndo, onRedo
   const w = state.website;
   const slug = state.publicPath.replace(/^\/r\//, '');
   const pages = [
-    { key: 'home', label: t('studio.ws.page.home') },
+    { key: 'home', label: t('studio.ws.page.home'), href: state.publicPath },
     { key: 'menu', label: t('studio.ws.page.menu'), href: `/m/${slug}` },
     { key: 'order', label: t('studio.ws.page.order'), href: `/order/${slug}` },
-  ];
-  const publicUrl = typeof window === 'undefined' ? state.publicPath : `${window.location.origin}${state.publicPath}`;
+  ] as const;
+  const active = pages.find((p) => p.key === studio.page) ?? pages[0];
+  const publicUrl = typeof window === 'undefined' ? active.href : `${window.location.origin}${active.href}`;
   return (
     <>
       <SegmentedControl size="sm" label={t('studio.opt.workspace')} value={workspace} onChange={onWorkspace}
         options={[{ value: 'design', label: t('studio.opt.design') }, { value: 'optimize', label: t('studio.opt.optimize') }]} />
-      <Menu label={t('studio.ws.page.label')} items={pages.map((p) => p.href
-        ? { key: p.key, label: `${p.label} ↗`, text: p.label, href: p.href }
-        : { key: p.key, label: p.label, onSelect: () => undefined, hint: t('studio.ws.page.editing') })}
-        trigger={<button type="button" className="btn btn-sm">{t('studio.ws.page.current', { page: pages[0]!.label })}</button>} />
+      <Menu label={t('studio.ws.page.label')} items={pages.map((p) => ({
+        key: p.key, label: p.label, onSelect: () => studio.selectPage(p.key),
+        hint: p.key === studio.page ? t('studio.ws.page.editing') : undefined,
+      }))}
+        trigger={<button type="button" className="btn btn-sm">{t('studio.ws.page.current', { page: active.label })}</button>} />
       <SegmentedControl size="sm" label={t('studio.preview.device')} value={studio.device} onChange={onDevice} options={[
         { value: 'desktop', label: <span className="sr-only">{t('studio.preview.desktop')}</span>, icon: <Icon icon={Monitor} size={16} /> },
         { value: 'tablet', label: <span className="sr-only">{t('studio.preview.tablet')}</span>, icon: <Icon icon={Tablet} size={16} /> },
@@ -63,7 +65,7 @@ export function StudioToolbar({ studio, save, onDevice, onLocale, onUndo, onRedo
         <button type="button" className="btn btn-sm" onClick={onHistory}>{t('studio.ws.versions')}</button>
         {/* Editing happens here; the public site is what guests see (opens in a new tab, its real address). */}
         {w.publishedRevision > 0
-          ? <a className="btn btn-sm" href={state.publicPath} target="_blank" rel="noopener" title={publicUrl} aria-label={t('studio.ws.openPublicAria', { url: publicUrl })}>{t('studio.ws.openPublic')} ↗</a>
+          ? <a className="btn btn-sm" href={active.href} target="_blank" rel="noopener" title={publicUrl} aria-label={t('studio.ws.openPublicAria', { url: publicUrl })}>{t('studio.ws.openPublic')} ↗</a>
           : <span className="fine" title={publicUrl}>{t('studio.ws.notPublicYet')}</span>}
         {canPublish && <button type="button" className="btn btn-sm btn-primary" disabled={!w.hasUnpublishedChanges} onClick={() => void studio.publish()}>{t('studio.publish.cta')}</button>}
       </span>

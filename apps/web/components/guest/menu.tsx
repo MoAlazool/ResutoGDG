@@ -3,11 +3,13 @@
 // (three columns on desktop, photo rows on phones), one-tap Add that turns into a stepper, and the dish sheet with
 // options, allergens and a live total. Shared by the QR table menu and web ordering.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { PublicMenu, PublicMenuProduct } from '@resuto/contracts';
+import type { GuestPageDesign, GuestPageKind, PublicMenu, PublicMenuProduct } from '@resuto/contracts';
 import { useT } from '@/lib/i18n/client';
 import { DISH_SIZES, dishSrcSet } from '@/lib/dish-image';
 import { guestMoney as money, pick } from '@/lib/format';
 import { Photo, Sheet, Stepper } from './shell';
+import { compileCatalogCss } from './catalog-css';
+import { orderGuestProducts } from './product-order';
 
 export interface CartItem {
   key: string;
@@ -96,25 +98,28 @@ export function DishTags({ p }: { p: PublicMenuProduct }) {
  * The menu below the cover: menu-assistant card, search, category pills and the dish grid. `assistant` is the
  * "Help me choose" card (omitted when the page has none).
  */
-export function MenuBrowser({ menu, cart, onOpen, assistant, ordering }: {
-  menu: PublicMenu; cart: Cart; onOpen: (p: PublicMenuProduct) => void; assistant?: ReactNode; ordering: boolean;
+export function MenuBrowser({ menu, cart, onOpen, assistant, ordering, design, designPage }: {
+  menu: PublicMenu; cart: Cart; onOpen: (p: PublicMenuProduct) => void; assistant?: ReactNode; ordering: boolean; design?: GuestPageDesign; designPage?: GuestPageKind;
 }) {
   const { t, locale } = useT();
   const [cat, setCat] = useState<string>('all');
   const [q, setQ] = useState('');
   const currency = menu.org.currency;
+  const customCss = useMemo(() => design?.catalogCss && designPage ? compileCatalogCss(design.catalogCss, designPage) : null, [design?.catalogCss, designPage]);
   const products = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return menu.categories
+    const filtered = menu.categories
       .filter((c) => cat === 'all' || c.id === cat)
       .flatMap((c) => c.products)
       .filter((p) => !needle || `${p.name} ${p.nameAr ?? ''} ${p.description ?? ''} ${p.descriptionAr ?? ''}`.toLowerCase().includes(needle));
-  }, [menu, cat, q]);
+    return orderGuestProducts(filtered, design?.productOrder);
+  }, [menu, cat, q, design?.productOrder]);
   const inCart = (id: string) => cart.items.filter((i) => i.productId === id).reduce((a, i) => a + i.quantity, 0);
 
   return (
     <>
       {assistant}
+      {customCss && <style>{customCss}</style>}
       <div className="gx-discovery">
         <label className="gx-search">
           <span aria-hidden>⌕</span>
@@ -127,7 +132,8 @@ export function MenuBrowser({ menu, cart, onOpen, assistant, ordering }: {
           ))}
         </nav>
       </div>
-      <div className="gx-grid">
+      <div className="gx-grid" data-studio-page={designPage} data-page-columns={design?.columns} data-page-mobile-columns={design?.mobileColumns}
+        data-page-cards={design?.cardStyle} data-page-images={design?.showImages === false ? 'hidden' : undefined}>
         {!products.length && <div className="gx-empty"><h2>{t('core.guest.noMatchTitle')}</h2><p>{t('core.guest.noMatchBody')}</p></div>}
         {products.map((p) => {
           const name = pick(locale, p.name, p.nameAr);
@@ -136,9 +142,9 @@ export function MenuBrowser({ menu, cart, onOpen, assistant, ordering }: {
           const simpleItem = cart.items.find((x) => x.productId === p.id && !x.modifiers.length && !x.notes);
           return (
             <article key={p.id} className={`gx-dish${n ? ' in-cart' : ''}${p.available ? '' : ' is-sold'}`}>
-              <button type="button" className="gx-photo-btn" onClick={() => onOpen(p)} aria-label={t('core.guest.dish.details', { name })}>
+              {design?.showImages !== false && <button type="button" className="gx-photo-btn" onClick={() => onOpen(p)} aria-label={t('core.guest.dish.details', { name })}>
                 <Photo src={p.imageUrl} srcSet={dishSrcSet(p)} sizes={DISH_SIZES.guestCard} name={name} size={420} />
-              </button>
+              </button>}
               <div className="gx-dish-body">
                 <DishTags p={p} />
                 <button type="button" className="gx-dish-name" onClick={() => onOpen(p)}><h3>{name}</h3></button>

@@ -70,13 +70,13 @@ export default async function MenuOnlyPage({ params, searchParams }: Props) {
   }
   if (menu.status === 'missing') notFound();
   // schema.org Menu (and the Restaurant it belongs to, under the website's @ids) from the menu in this HTML (22-STUDIO).
-  const [published, locale] = menu.status === 'ok' ? await Promise.all([readSite(slug), getLocale()]) : [null, 'en' as const];
+  const [published, locale] = await Promise.all([loadSite(slug).catch(() => null), getLocale()]);
   const ld = menu.status === 'ok'
     ? menuPageJsonLd(menu.data, published, published ? canonicalUrl(published) : null, menuUrlOf(slug, published?.canonicalHost), locale) : [];
   return (
     <>
       {ld.map((d, i) => <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(d) }} />)}
-      <MenuOnlyExperience slug={slug} branchCode={code} initialMenu={menu.status === 'ok' ? menu.data : null} />
+      <MenuOnlyExperience design={published?.guestPages?.menu} slug={slug} branchCode={code} initialMenu={menu.status === 'ok' ? menu.data : null} />
     </>
   );
 }

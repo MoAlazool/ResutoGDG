@@ -3,7 +3,7 @@
 // "Help me choose", the cart with suggestions, then a checkout sheet (pickup or delivery, contact, payment).
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import type { PublicMenu, PublicMenuProduct } from '@resuto/contracts';
+import type { GuestPageDesign, PublicMenu, PublicMenuProduct } from '@resuto/contracts';
 import { normalizePhone, PHONE_EXAMPLE } from '@resuto/contracts/lite';
 import { api, ApiRequestError, newIdempotencyKey } from '@/lib/api';
 import { guestMoney as money, pick } from '@/lib/format';
@@ -11,6 +11,7 @@ import { useT } from '@/lib/i18n/client';
 import { AssistantCard, AssistantSheet } from '@/components/guest/assistant';
 import { CartSheet, useSuggestions } from '@/components/guest/cart';
 import { GuestDock } from '@/components/guest/dock';
+import { GuestPageCode } from '@/components/guest/page-design';
 import { MenuSkeleton } from '@/components/guest/skeleton';
 import { estimate, MenuBrowser, productIndex, ProductSheet, useCart, type Cart } from '@/components/guest/menu';
 import { ConsumerFooter, ConsumerHeader, Cover, MoneyRow, Sheet, useToast } from '@/components/guest/shell';
@@ -28,7 +29,7 @@ interface QuoteView { deliveryZoneRequired?: boolean; subtotalMinor: number; dis
   /** FT-03: points this order earns once paid (website orders cannot spend points: the phone is not verified). */
   loyalty?: { earnPreview: number | null } | null }
 
-export function WebOrderExperience({ slug, branchCode, initialMenu }: { slug: string; branchCode?: string; initialMenu: WebMenu | null }) {
+export function WebOrderExperience({ slug, branchCode, initialMenu, design }: { slug: string; branchCode?: string; initialMenu: WebMenu | null; design?: GuestPageDesign }) {
   const { t, locale } = useT();
   const router = useRouter();
   const [branch, setBranch] = useState<string | undefined>(branchCode);
@@ -75,7 +76,7 @@ export function WebOrderExperience({ slug, branchCode, initialMenu }: { slug: st
     <div className="gx">
       <MetaPixel slug={slug} view="ViewContent" />
       <ConsumerHeader org={org} branch={b} menuHref={null} reserveHref={org && menu?.branches.some((x) => x.acceptsReservations) ? `/reserve/${org.slug}` : null} />
-      <Cover image={menu?.cover ?? null} overline={org ? pick(locale, org.name, org.nameAr) : ''} title={t('core.guest.cover.title')} body={t('core.guest.cover.body')} />
+      {design?.code ? <GuestPageCode design={design} menu={menu} locale={locale} title={t('core.guest.cover.title')} /> : <Cover image={menu?.cover ?? null} overline={org ? pick(locale, org.name, org.nameAr) : ''} title={t('core.guest.cover.title')} body={t('core.guest.cover.body')} />}
       <main className="gx-main">
         {error && <div className="gx-note is-danger" role="alert">{error}</div>}
         {menu && b ? (
@@ -89,7 +90,7 @@ export function WebOrderExperience({ slug, branchCode, initialMenu }: { slug: st
               ) : pick(locale, b.name, b.nameAr)}</span>
               <span>{canOrder ? t('core.guest.context.fulfilment') : t('core.guest.context.notTaking')}</span>
             </div>
-            <MenuBrowser menu={menu} cart={cart} onOpen={setProduct} ordering={canOrder} assistant={canOrder ? <AssistantCard onOpen={() => setSheet('assistant')} /> : null} />
+            <MenuBrowser designPage="order" design={design} menu={menu} cart={cart} onOpen={setProduct} ordering={canOrder} assistant={canOrder ? <AssistantCard onOpen={() => setSheet('assistant')} /> : null} />
           </>
         ) : !error && <><p className="gx-fine" role="status">{t('core.guest.shell.loading')}</p><MenuSkeleton /></>}
       </main>

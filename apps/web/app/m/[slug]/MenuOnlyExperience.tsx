@@ -3,9 +3,10 @@
 // off. There is no cart, no dock, no assistant, no checkout and no table or visit session: nothing here can place an
 // order. Dish details (photo, description, allergens, options) open in the same sheet, read-only.
 import { useEffect, useRef, useState } from 'react';
-import type { PublicMenu, PublicMenuProduct } from '@resuto/contracts';
+import type { GuestPageDesign, PublicMenu, PublicMenuProduct } from '@resuto/contracts';
 import { MenuBrowser, ProductSheet, type Cart } from '@/components/guest/menu';
 import { ConsumerFooter, ConsumerHeader, Cover } from '@/components/guest/shell';
+import { GuestPageCode } from '@/components/guest/page-design';
 import { MenuSkeleton } from '@/components/guest/skeleton';
 import { SocialIcons } from '@/components/guest/SocialIcons';
 import { api, ApiRequestError } from '@/lib/api';
@@ -22,7 +23,7 @@ const NO_CART: Cart = {
 };
 const noop = () => {};
 
-export function MenuOnlyExperience({ slug, branchCode, initialMenu }: { slug: string; branchCode?: string; initialMenu: PublicMenu | null }) {
+export function MenuOnlyExperience({ slug, branchCode, initialMenu, design }: { slug: string; branchCode?: string; initialMenu: PublicMenu | null; design?: GuestPageDesign }) {
   const { t, locale } = useT();
   const [branch, setBranch] = useState<string | undefined>(branchCode);
   const [menu, setMenu] = useState<PublicMenu | null>(initialMenu);
@@ -50,7 +51,7 @@ export function MenuOnlyExperience({ slug, branchCode, initialMenu }: { slug: st
   return (
     <div className="gx gx-menu-only">
       <ConsumerHeader org={shellOrg} branch={b} menuHref={null} reserveHref={null} />
-      <Cover image={null} overline={org ? pick(locale, org.name, org.nameAr) : ''} title={t('core.guest.menuOnly.title')} body={t('core.guest.menuOnly.body')} />
+      {design?.code ? <GuestPageCode design={design} menu={menu} locale={locale} title={t('core.guest.menuOnly.title')} /> : <Cover image={null} overline={org ? pick(locale, org.name, org.nameAr) : ''} title={t('core.guest.menuOnly.title')} body={t('core.guest.menuOnly.body')} />}
       <main className="gx-main">
         {error && <div className="gx-note is-danger" role="alert">{error}</div>}
         {menu && b ? (
@@ -64,7 +65,7 @@ export function MenuOnlyExperience({ slug, branchCode, initialMenu }: { slug: st
               ) : pick(locale, b.name, b.nameAr)}</span>
               <span>{t('core.guest.menuOnly.note')}</span>
             </div>
-            <MenuBrowser menu={menu} cart={NO_CART} onOpen={setProduct} ordering={false} />
+            <MenuBrowser designPage="menu" design={design} menu={menu} cart={NO_CART} onOpen={setProduct} ordering={false} />
           </>
         ) : !error && <><p className="gx-fine" role="status">{t('core.guest.shell.loading')}</p><MenuSkeleton /></>}
         {/* Icons with the network's name; only https links on each network's own hosts (checked again inside). */}

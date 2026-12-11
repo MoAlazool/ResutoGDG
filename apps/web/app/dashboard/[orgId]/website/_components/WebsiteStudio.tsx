@@ -2,7 +2,7 @@
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeSetView, PublicSite, SectionContent, StudioAiPlan, UpdateWebsite } from '@resuto/contracts';
+import type { ChangeSetView, PublicMenu, PublicSite, SectionContent, StudioAiPlan, UpdateWebsite } from '@resuto/contracts';
 import { Badge, Notice, PageHeader, Skeleton, WorkspacePage, useConfirm, useToast } from '@resuto/ui';
 import { ApiRequestError, newIdempotencyKey } from '@/lib/api';
 import { dateTime } from '@/lib/format';
@@ -14,7 +14,7 @@ import type { CanvasDevice, CanvasTarget } from '@/lib/studio-canvas';
 import { addEntry, DraftHistory, type DraftApi, type HistoryEntry } from '@/lib/studio-history';
 import { Navigator, type NavTab } from './Navigator';
 import { StudioToolbar } from './StudioToolbar';
-import type { InspectorMode, Proposal, SaveState, Studio, StudioWorkspace, WebsiteState } from './types';
+import type { InspectorMode, Proposal, SaveState, Studio, StudioPage, StudioWorkspace, WebsiteState } from './types';
 import './website.css';
 
 // The inspector, the AI panel and version history are separate chunks: the workspace shell and the canvas frame load
@@ -39,6 +39,10 @@ export function WebsiteStudio({ orgId, can }: { orgId: string; can: (p: 'studio:
   const toast = useToast();
   const [confirm, dialog] = useConfirm(locale);
   const site = useApi<WebsiteState>(`/o/${orgId}/studio/website`);
+  const [page, setPage] = useState<StudioPage>('home');
+  const [guestBranch, selectGuestBranch] = useState('');
+  const slug = site.data?.publicPath.replace(/^\/r\//, '');
+  const guest = useApi<PublicMenu>(slug && page !== 'home' ? `/public/${page}/${encodeURIComponent(slug)}${guestBranch ? `?branch=${encodeURIComponent(guestBranch)}` : ''}` : null);
   const [preview, setPreview] = useState<PublicSite | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [selected, setSelected] = useState<CanvasTarget | null>(null);
@@ -221,10 +225,13 @@ export function WebsiteStudio({ orgId, can }: { orgId: string; can: (p: 'studio:
   if (!site.data) return <div className="card"><Skeleton lines={6} /></div>;
   const w = site.data.website;
   const studio: Studio = {
-    orgId, state: site.data, preview, canWrite, canPublish, selected, select, edit, history, refresh, setDirty, reloadPreview: loadPreview, openOptimize: () => { setWorkspace('optimize'); setFocus(false); }, device, canvasLocale,
+    orgId, state: site.data, preview, page, guestMenu: guest.pending ? null : guest.data ?? null,
+    selectGuestBranch,
+    selectPage: (next) => { if (next === page) return; selectGuestBranch(''); setPage(next); setSelected(null); setNavTab(next === 'home' ? 'sections' : 'pages'); setWorkspace('design'); },
+    canWrite, canPublish, selected, select, edit, history, refresh, setDirty, reloadPreview: loadPreview, openOptimize: () => { setWorkspace('optimize'); setFocus(false); }, device, canvasLocale,
     proposal, setProposal: (p) => { setProposal(p); setCompare('after'); if (p) setMode('ai'); }, compare, setCompare, publish,
   };
-  const shown = proposal && compare === 'after' && proposal.after ? proposal.after : preview;
+  const shown = page === 'home' && proposal && compare === 'after' && proposal.after ? proposal.after : preview;
 
   return (
     <>
@@ -249,7 +256,9 @@ export function WebsiteStudio({ orgId, can }: { orgId: string; can: (p: 'studio:
           end={focus || workspace === 'optimize' ? undefined : <Inspector studio={studio} mode={mode} onMode={setMode} initialSiteTab={initial.siteTab} />}>
           {previewError ? <div className="ws-pane-pad"><Notice tone="danger">{previewError}</Notice><button type="button" className="btn btn-sm mbs-12" onClick={() => void loadPreview()}>{t('action.retry')}</button></div>
             : !shown ? <div className="ws-pane-pad"><Skeleton lines={8} /></div>
-            : <Canvas site={shown} locale={canvasLocale} device={device} selected={selected} onSelect={select} zoom={zoom}
+            : page !== 'home' && guest.error ? <div className="ws-pane-pad"><Notice tone="danger">{guest.error.message}</Notice><button type="button" className="btn btn-sm mbs-12" onClick={() => void guest.reload()}>{t('action.retry')}</button></div>
+            : page !== 'home' && !studio.guestMenu ? <div className="ws-pane-pad"><Skeleton lines={8} /></div>
+            : <Canvas site={shown} page={page} guestMenu={studio.guestMenu} locale={canvasLocale} device={device} selected={selected} onSelect={select} zoom={zoom}
               compare={proposal ? compare : null} label={t('studio.ws.canvasFrame')} />}
         </WorkspacePage>
       </div>

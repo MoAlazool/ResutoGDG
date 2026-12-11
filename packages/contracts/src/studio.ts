@@ -29,8 +29,26 @@ export const sectionCode = z.object({
 
 export type WebsiteCode = z.infer<typeof sectionCode>;
 
+export const guestPageDesign = z.object({
+  columns: z.union([z.literal(2), z.literal(3), z.literal(4)]).optional(),
+  mobileColumns: z.union([z.literal(1), z.literal(2)]).optional(),
+  cardStyle: z.enum(['grid', 'list']).optional(),
+  showImages: z.boolean().optional(),
+  productOrder: z.array(uuid).max(500).optional(),
+  catalogCss: z.string().max(8000).optional(),
+  code: sectionCode.nullable().optional(),
+}).strict();
+export type GuestPageDesign = z.infer<typeof guestPageDesign>;
+export type GuestPageKind = 'menu' | 'order';
+
+const guestPageDesigns = z.object({
+  menu: guestPageDesign.optional(),
+  order: guestPageDesign.optional(),
+}).strict();
+
 export const websiteTheme = z.object({
   homepageCode: sectionCode.nullable().optional(),
+  guestPages: guestPageDesigns.optional(),
   primaryColor: hex.optional(),
   accentColor: hex.optional(),
   backgroundColor: hex.optional(),
@@ -317,6 +335,7 @@ export interface PublicSiteSection {
 export interface PublicSite {
   slug: string;
   homepageCode?: WebsiteCode | null;
+  guestPages?: z.infer<typeof guestPageDesigns>;
   revision: number;
   publishedAt: string | null;
   preview: boolean;

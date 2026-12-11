@@ -14,6 +14,7 @@
     "@resuto/ui": "workspace:*",
     "@supabase/supabase-js": "2.79.0",
     "next": "15.5.28",
+    "postcss": "8.5.27",
     "qrcode": "1.5.4",
     "react": "19.2.9",
     "react-dom": "19.2.9",

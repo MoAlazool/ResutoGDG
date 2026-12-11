@@ -1,13 +1,15 @@
 'use client';
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useState } from 'react';
-import type { SectionContent, SectionLayout, WebsiteCode, WebsiteTheme } from '@resuto/contracts';
+import type { GuestPageDesign, GuestPageKind, SectionContent, SectionLayout, WebsiteCode, WebsiteTheme } from '@resuto/contracts';
 // Zod-free lists and rules: the editor's bundle stays out of the shared contracts module (bundle budget).
 import { SECTION_ALIGNS, SECTION_SPACINGS, SECTION_TONES, TEMPLATE_FAMILIES, sectionContentIssues } from '@resuto/contracts/lite';
 import { EmptyState, Notice, SegmentedControl, Skeleton, Tabs } from '@resuto/ui';
 import { useT } from '@/lib/i18n/client';
 import { useApi } from '@/lib/use-api';
-import { contentEntry, websiteEntry } from '@/lib/studio-history';
+import { contentEntry, moved, websiteEntry } from '@/lib/studio-history';
+import { compileCatalogCss } from '@/components/guest/catalog-css';
+import { orderGuestProducts } from '@/components/guest/product-order';
 import { LocalizedField, MediaField } from './EditorPanels';
 import { MediaPicker } from './MediaLibrary';
 import { sectionTitle } from './Navigator';
@@ -21,6 +23,7 @@ const AiPanel = dynamic(() => import('./AiPanel').then((m) => m.AiPanel), { ssr:
 /** The right inspector: the selected section (content, layout), the whole site (design, SEO, domains) or AI editing. */
 export function Inspector({ studio, mode, onMode, initialSiteTab }: { studio: Studio; mode: InspectorMode; onMode: (m: InspectorMode) => void; initialSiteTab: string }) {
   const { t } = useT();
+  if (studio.page !== 'home') return <div className="ws-inspector"><GuestPageInspector key={studio.page} page={studio.page} studio={studio} /></div>;
   const section = studio.selected && studio.selected !== 'site' ? studio.state.sections.find((s) => s.id === studio.selected) ?? null : null;
   return (
     <div className="ws-inspector">
@@ -270,6 +273,95 @@ function CodeFields({ code, onChange }: { code: WebsiteCode; onChange: (code: We
     </label>
     <p className="fine m-0">{t('studio.code.bindings')} <bdi dir="ltr"><code>{'{{name}} · {{price}} · {{oldPrice}}'}</code></bdi></p>
   </>;
+}
+
+const PAGE_STARTER: WebsiteCode = {
+  html: '<header><h1>{{headline}}</h1></header>',
+  css: 'header { padding: clamp(32px, 8vw, 80px); background: #173f36; color: white; } h1 { margin: 0; }',
+  desktopHeight: 240, mobileHeight: 200,
+};
+
+function GuestPageInspector({ page, studio }: { page: GuestPageKind; studio: Studio }) {
+  const { t, locale } = useT();
+  const theme = studio.state.website.theme;
+  const saved = theme.guestPages?.[page];
+  const [design, setDesign] = useState<GuestPageDesign>(saved ?? {});
+  const [tab, setTab] = useState<'layout' | 'items' | 'code'>('layout');
+  const [filter, setFilter] = useState('');
+  useEffect(() => setDesign(saved ?? {}), [saved]);
+  const dirty = JSON.stringify(design) !== JSON.stringify(saved ?? {});
+  useEffect(() => { studio.setDirty(dirty); return () => studio.setDirty(false); }, [dirty, studio.setDirty]);
+  const cssInvalid = Boolean(design.catalogCss && compileCatalogCss(design.catalogCss, page) === null);
+  const label = t(page === 'menu' ? 'studio.ws.page.menu' : 'studio.ws.page.order');
+  const patch = (next: Partial<GuestPageDesign>) => setDesign((current) => ({ ...current, ...next }));
+  const products = orderGuestProducts(studio.guestMenu?.categories.flatMap((category) => category.products) ?? [], design.productOrder);
+  const ids = products.map((p) => p.id);
+  const save = () => void studio.edit(websiteEntry(label, { theme }, { theme: { ...theme, guestPages: { ...theme.guestPages, [page]: design } } }));
+  return (
+    <div className="stack gap-12">
+      <strong>{label}</strong>
+      <Tabs label={label} value={tab} onChange={setTab} tabs={[
+        { key: 'layout', label: t('studio.ws.tab.layout') }, { key: 'items', label: t('studio.pageDesign.items') }, { key: 'code', label: t('studio.code.title') },
+      ]} />
+      <fieldset className="ws-fieldset stack gap-12" disabled={!studio.canWrite}>
+        {tab === 'layout' && <>
+          <label className="field"><span>{t('studio.pageDesign.cards')}</span><select className="select" value={design.cardStyle ?? ''} onChange={(e) => patch({ cardStyle: e.target.value === 'list' ? 'list' : undefined })}>
+            <option value="">{t('studio.pageDesign.grid')}</option><option value="list">{t('studio.pageDesign.list')}</option>
+          </select></label>
+          <label className="field"><span>{t('studio.layout.columns')}</span><select className="select" disabled={design.cardStyle === 'list'} value={design.columns ?? ''} onChange={(e) => patch({ columns: e.target.value ? Number(e.target.value) as 2 | 3 | 4 : undefined })}>
+            <option value="">{t('studio.layout.default')}</option><option>2</option><option>3</option><option>4</option>
+          </select></label>
+          <label className="field"><span>{t('studio.layout.mobileColumns')}</span><select className="select" disabled={design.cardStyle === 'list'} value={design.mobileColumns ?? ''} onChange={(e) => patch({ mobileColumns: e.target.value ? Number(e.target.value) as 1 | 2 : undefined })}>
+            <option value="">{t('studio.layout.default')}</option><option>1</option><option>2</option>
+          </select></label>
+          <label className="check"><input type="checkbox" checked={design.showImages !== false} onChange={(e) => patch({ showImages: e.target.checked ? undefined : false })} />{t('studio.pageDesign.photos')}</label>
+        </>}
+        {tab === 'items' && <>
+          {studio.guestMenu && studio.guestMenu.branches.length > 1 && <label className="field"><span>{t('studio.pageDesign.branch')}</span>
+            <select className="select" value={studio.guestMenu.branch.code} onChange={(e) => studio.selectGuestBranch(e.target.value)}>
+              {studio.guestMenu.branches.map((branch) => <option key={branch.id} value={branch.code}>{locale === 'ar' ? branch.nameAr ?? branch.name : branch.name}</option>)}
+            </select>
+          </label>}
+          <label className="field"><span>{t('studio.pageDesign.findItem')}</span><input className="input" type="search" value={filter} onChange={(e) => setFilter(e.target.value)} /></label>
+          <ol className="ws-list">{products.map((p, index) => {
+            const name = locale === 'ar' ? p.nameAr ?? p.name : p.name;
+            if (filter && !name.toLowerCase().includes(filter.trim().toLowerCase())) return null;
+            const reorder = (direction: -1 | 1) => {
+              const ranked = moved(ids, index, direction);
+              patch({ productOrder: [...ranked.slice(0, Math.min(500, Math.max(index, index + direction, (design.productOrder?.length ?? 0) - 1) + 1)),
+                ...(design.productOrder ?? []).filter((id) => !ids.includes(id))].slice(0, 500) });
+            };
+            return <li key={p.id}><span className="ws-list-main">{name}</span>
+              <button type="button" className="btn btn-sm btn-ghost" disabled={index === 0 || index >= 500}
+                aria-label={t('studio.sections.moveUp', { name })} onClick={() => reorder(-1)}>↑</button>
+              <button type="button" className="btn btn-sm btn-ghost" disabled={index === ids.length - 1 || index >= 499}
+                aria-label={t('studio.sections.moveDown', { name })} onClick={() => reorder(1)}>↓</button>
+            </li>;
+          })}</ol>
+          <div><button type="button" className="btn btn-sm" disabled={!design.productOrder?.length}
+            onClick={() => patch({ productOrder: [] })}>{t('studio.pageDesign.resetOrder')}</button></div>
+        </>}
+        {tab === 'code' && <>
+          <label className="field"><span>{t('studio.pageDesign.catalogCss')}</span>
+            <textarea className="input ws-code-editor" dir="ltr" rows={8} spellCheck={false} maxLength={8000}
+              placeholder=".gx-dish { border-radius: 24px; }" aria-invalid={cssInvalid} value={design.catalogCss ?? ''}
+              onChange={(e) => patch({ catalogCss: e.target.value })} />
+          </label>
+          <p className="fine m-0">{t('studio.pageDesign.cssHint')} <bdi dir="ltr"><code>{'.gx-grid · .gx-dish · .gx-photo-btn · .gx-dish-body · .gx-price · .gx-add'}</code></bdi></p>
+          {cssInvalid && <Notice tone="warn">{t('studio.pageDesign.cssInvalid')}</Notice>}
+          <p className="fine m-0">{t('studio.pageDesign.codeHint')}</p>
+          {design.code ? <>
+            <CodeFields code={design.code} onChange={(code) => patch({ code })} />
+            <div><button type="button" className="btn btn-sm" onClick={() => patch({ code: null })}>{t('studio.code.remove')}</button></div>
+          </> : <div><button type="button" className="btn btn-primary" onClick={() => patch({ code: PAGE_STARTER })}>{t('studio.code.enable')}</button></div>}
+        </>}
+        <div className="row gap-6">
+          <button type="button" className="btn btn-primary" disabled={!dirty || cssInvalid || Boolean(design.code && !design.code.html.trim())} onClick={save}>{t('studio.code.save')}</button>
+          <button type="button" className="btn btn-ghost" disabled={!dirty} onClick={() => setDesign(saved ?? {})}>{t('studio.ws.discard')}</button>
+        </div>
+      </fieldset>
+    </div>
+  );
 }
 
 function SiteCodeInspector({ studio }: { studio: Studio }) {
