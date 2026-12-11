@@ -98,8 +98,8 @@ export function DishTags({ p }: { p: PublicMenuProduct }) {
  * The menu below the cover: menu-assistant card, search, category pills and the dish grid. `assistant` is the
  * "Help me choose" card (omitted when the page has none).
  */
-export function MenuBrowser({ menu, cart, onOpen, assistant, ordering, design, designPage }: {
-  menu: PublicMenu; cart: Cart; onOpen: (p: PublicMenuProduct) => void; assistant?: ReactNode; ordering: boolean; design?: GuestPageDesign; designPage?: GuestPageKind;
+export function MenuBrowser({ menu, cart, onOpen, assistant, ordering, design, designPage, previewSections }: {
+  menu: PublicMenu; cart: Cart; onOpen: (p: PublicMenuProduct) => void; assistant?: ReactNode; ordering: boolean; design?: GuestPageDesign; designPage?: GuestPageKind; previewSections?: boolean;
 }) {
   const { t, locale } = useT();
   const [cat, setCat] = useState<string>('all');
@@ -109,30 +109,31 @@ export function MenuBrowser({ menu, cart, onOpen, assistant, ordering, design, d
   const products = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const filtered = menu.categories
-      .filter((c) => cat === 'all' || c.id === cat)
+      .filter((c) => design?.showCategories === false || cat === 'all' || c.id === cat)
       .flatMap((c) => c.products)
-      .filter((p) => !needle || `${p.name} ${p.nameAr ?? ''} ${p.description ?? ''} ${p.descriptionAr ?? ''}`.toLowerCase().includes(needle));
+      .filter((p) => design?.showSearch === false || !needle || `${p.name} ${p.nameAr ?? ''} ${p.description ?? ''} ${p.descriptionAr ?? ''}`.toLowerCase().includes(needle));
     return orderGuestProducts(filtered, design?.productOrder);
-  }, [menu, cat, q, design?.productOrder]);
+  }, [menu, cat, q, design?.productOrder, design?.showCategories, design?.showSearch]);
   const inCart = (id: string) => cart.items.filter((i) => i.productId === id).reduce((a, i) => a + i.quantity, 0);
 
   return (
     <>
       {assistant}
       {customCss && <style>{customCss}</style>}
-      <div className="gx-discovery">
-        <label className="gx-search">
+      {(previewSections || design?.showSearch !== false || design?.showCategories !== false) && <div className={previewSections ? 'gx-discovery site-block' : 'gx-discovery'} data-sid={previewSections ? 'page-discovery' : undefined}>
+        {design?.showSearch !== false && <label className="gx-search">
           <span aria-hidden>⌕</span>
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('core.guest.search')} aria-label={t('core.guest.search')} />
-        </label>
-        <nav className="gx-cats" aria-label={t('core.guest.categories')}>
+        </label>}
+        {design?.showCategories !== false && <nav className="gx-cats" aria-label={t('core.guest.categories')}>
           <button type="button" aria-pressed={cat === 'all'} onClick={() => setCat('all')}>{t('core.guest.allItems')}</button>
           {menu.categories.map((c) => (
             <button key={c.id} type="button" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{pick(locale, c.name, c.nameAr)}</button>
           ))}
-        </nav>
-      </div>
-      <div className="gx-grid" data-studio-page={designPage} data-page-columns={design?.columns} data-page-mobile-columns={design?.mobileColumns}
+        </nav>}
+        {previewSections && design?.showSearch === false && design?.showCategories === false && <p className="gx-fine">{t('studio.site.filtersHidden')}</p>}
+      </div>}
+      <div className={previewSections ? 'gx-grid site-block' : 'gx-grid'} data-sid={previewSections ? 'page-catalogue' : undefined} data-studio-page={designPage} data-page-columns={design?.columns} data-page-mobile-columns={design?.mobileColumns}
         data-page-cards={design?.cardStyle} data-page-images={design?.showImages === false ? 'hidden' : undefined}>
         {!products.length && <div className="gx-empty"><h2>{t('core.guest.noMatchTitle')}</h2><p>{t('core.guest.noMatchBody')}</p></div>}
         {products.map((p) => {

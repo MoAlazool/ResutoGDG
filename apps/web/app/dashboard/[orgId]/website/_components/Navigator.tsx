@@ -7,6 +7,7 @@ import { Icon, Skeleton, Tabs, useConfirm } from '@resuto/ui';
 import { useT } from '@/lib/i18n/client';
 import { addEntry, deleteEntry, moved, reorderEntry, visibilityEntry } from '@/lib/studio-history';
 import { ArrowDown, ArrowUp } from './studio-icons';
+import { GUEST_SECTIONS, studioPagePath } from './studio-pages';
 import type { SectionRow, Studio } from './types';
 
 const Lazy = () => <div className="ws-pane-pad"><Skeleton lines={4} /></div>;
@@ -27,11 +28,11 @@ export function Navigator({ studio, tab, onTab }: { studio: Studio; tab: NavTab;
   return (
     <div className="ws-nav">
       <Tabs label={t('studio.ws.navigator')} value={tab} onChange={onTab} tabs={[
-        { key: 'pages', label: t('studio.ws.nav.pages') }, ...(studio.page === 'home' ? [{ key: 'sections' as const, label: t('studio.ws.nav.sections') }] : []),
+        { key: 'pages', label: t('studio.ws.nav.pages') }, { key: 'sections', label: t('studio.ws.nav.sections') },
         { key: 'assets', label: t('studio.ws.nav.assets') }, ...(studio.page === 'home' ? [{ key: 'templates' as const, label: t('studio.ws.nav.templates') }] : []),
       ]} />
       {tab === 'pages' && <Pages studio={studio} />}
-      {tab === 'sections' && <Sections studio={studio} />}
+      {tab === 'sections' && (studio.page === 'home' ? <Sections studio={studio} /> : <GuestSections studio={studio} />)}
       {tab === 'assets' && (
         <div className="stack gap-12">
           <p className="fine m-0">{t('studio.ws.assetsHint')} <Link href={`/dashboard/${studio.orgId}/studio-media`}>{t('nav.foodPhotos')} ↗</Link></p>
@@ -48,8 +49,8 @@ function Pages({ studio }: { studio: Studio }) {
   const slug = studio.state.publicPath.replace(/^\/r\//, '');
   const rows = [
     { key: 'home', label: t('studio.ws.page.home'), path: studio.state.publicPath, editable: true },
-    { key: 'menu', label: t('studio.ws.page.menu'), path: `/m/${slug}`, editable: true },
-    { key: 'order', label: t('studio.ws.page.order'), path: `/order/${slug}`, editable: true },
+    { key: 'menu', label: t('studio.ws.page.menu'), path: studioPagePath(studio.state.publicPath, 'menu'), editable: true },
+    { key: 'order', label: t('studio.ws.page.order'), path: studioPagePath(studio.state.publicPath, 'order'), editable: true },
     { key: 'reserve', label: t('studio.ws.page.reserve'), path: `/reserve/${slug}`, editable: false },
   ] as const;
   return (
@@ -57,15 +58,25 @@ function Pages({ studio }: { studio: Studio }) {
       {rows.map((r) => (
         <li key={r.key} data-current={r.key === studio.page || undefined}>
           {r.editable ? <button type="button" className="ws-list-main ws-list-pick" aria-pressed={r.key === studio.page} onClick={() => studio.selectPage(r.key)}>
-            <strong>{r.label}</strong><code className="fine" dir="ltr">{r.path}</code>
-          </button> : <span className="ws-list-main"><strong>{r.label}</strong><code className="fine" dir="ltr">{r.path}</code></span>}
+            <strong>{r.label}</strong>
+          </button> : <span className="ws-list-main"><strong>{r.label}</strong></span>}
           {r.key === studio.page ? <span className="badge">{t('studio.ws.page.editing')}</span>
             : !r.editable && <a className="btn btn-sm btn-ghost" href={r.path} target="_blank" rel="noopener">{t('studio.ws.page.open')} ↗</a>}
         </li>
       ))}
-      <li><p className="fine m-0">{t('studio.ws.page.hint')}</p></li>
     </ul>
   );
+}
+
+function GuestSections({ studio }: { studio: Studio }) {
+  const { t } = useT();
+  return <ol className="ws-list ws-sections" aria-label={t('studio.sections.title')}>
+    {GUEST_SECTIONS.map((id) => <li key={id} data-selected={studio.selected === id || undefined}>
+      <button type="button" className="ws-list-main ws-list-pick" onClick={() => studio.select(id)} aria-pressed={studio.selected === id}>
+        <strong>{t(`studio.pageDesign.section.${id}`)}</strong>
+      </button>
+    </li>)}
+  </ol>;
 }
 
 function Sections({ studio }: { studio: Studio }) {

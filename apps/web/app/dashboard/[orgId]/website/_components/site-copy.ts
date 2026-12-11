@@ -4,7 +4,7 @@
 export type SiteCopy = { en: Record<string, string>; ar: Record<string, string> };
 let once: Promise<SiteCopy> | null = null;
 export function loadSiteCopy(): Promise<SiteCopy> {
-  once ??= fetch('/api/studio/site-messages', { credentials: 'same-origin' }).then((r) => {
+  once ??= fetch('/api/studio/site-messages?version=2', { credentials: 'same-origin', cache: 'no-store' }).then((r) => {
     if (!r.ok) throw new Error(`site copy ${r.status}`);
     return r.json() as Promise<SiteCopy>;
   }).catch((e) => { once = null; throw e; });

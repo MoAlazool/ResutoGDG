@@ -30,6 +30,10 @@ export const sectionCode = z.object({
 export type WebsiteCode = z.infer<typeof sectionCode>;
 
 export const guestPageDesign = z.object({
+  heading: studioText(140).optional(),
+  description: studioText(600).optional(),
+  showSearch: z.boolean().optional(),
+  showCategories: z.boolean().optional(),
   columns: z.union([z.literal(2), z.literal(3), z.literal(4)]).optional(),
   mobileColumns: z.union([z.literal(1), z.literal(2)]).optional(),
   cardStyle: z.enum(['grid', 'list']).optional(),

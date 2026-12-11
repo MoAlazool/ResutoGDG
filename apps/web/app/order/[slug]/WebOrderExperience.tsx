@@ -11,6 +11,7 @@ import { useT } from '@/lib/i18n/client';
 import { AssistantCard, AssistantSheet } from '@/components/guest/assistant';
 import { CartSheet, useSuggestions } from '@/components/guest/cart';
 import { GuestDock } from '@/components/guest/dock';
+import { loc } from '@/app/r/[slug]/_components/site-utils';
 import { GuestPageCode } from '@/components/guest/page-design';
 import { MenuSkeleton } from '@/components/guest/skeleton';
 import { estimate, MenuBrowser, productIndex, ProductSheet, useCart, type Cart } from '@/components/guest/menu';
@@ -76,7 +77,7 @@ export function WebOrderExperience({ slug, branchCode, initialMenu, design }: { 
     <div className="gx">
       <MetaPixel slug={slug} view="ViewContent" />
       <ConsumerHeader org={org} branch={b} menuHref={null} reserveHref={org && menu?.branches.some((x) => x.acceptsReservations) ? `/reserve/${org.slug}` : null} />
-      {design?.code ? <GuestPageCode design={design} menu={menu} locale={locale} title={t('core.guest.cover.title')} /> : <Cover image={menu?.cover ?? null} overline={org ? pick(locale, org.name, org.nameAr) : ''} title={t('core.guest.cover.title')} body={t('core.guest.cover.body')} />}
+      {design?.code ? <GuestPageCode design={design} menu={menu} locale={locale} title={t('core.guest.cover.title')} /> : <Cover image={menu?.cover ?? null} overline={org ? pick(locale, org.name, org.nameAr) : ''} title={loc(design?.heading, locale) || t('core.guest.cover.title')} body={loc(design?.description, locale) || t('core.guest.cover.body')} />}
       <main className="gx-main">
         {error && <div className="gx-note is-danger" role="alert">{error}</div>}
         {menu && b ? (

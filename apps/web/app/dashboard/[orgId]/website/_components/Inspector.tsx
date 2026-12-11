@@ -13,6 +13,7 @@ import { orderGuestProducts } from '@/components/guest/product-order';
 import { LocalizedField, MediaField } from './EditorPanels';
 import { MediaPicker } from './MediaLibrary';
 import { sectionTitle } from './Navigator';
+import { GUEST_SECTIONS } from './studio-pages';
 import type { InspectorMode, SectionRow, Studio } from './types';
 
 const Lazy = () => <div className="ws-pane-pad"><Skeleton lines={5} /></div>;
@@ -287,6 +288,8 @@ function GuestPageInspector({ page, studio }: { page: GuestPageKind; studio: Stu
   const saved = theme.guestPages?.[page];
   const [design, setDesign] = useState<GuestPageDesign>(saved ?? {});
   const [tab, setTab] = useState<'layout' | 'items' | 'code'>('layout');
+  const section = GUEST_SECTIONS.find((id) => id === studio.selected) ?? 'page-intro';
+  const sectionLabel = t(`studio.pageDesign.section.${section}`);
   const [filter, setFilter] = useState('');
   useEffect(() => setDesign(saved ?? {}), [saved]);
   const dirty = JSON.stringify(design) !== JSON.stringify(saved ?? {});
@@ -299,12 +302,24 @@ function GuestPageInspector({ page, studio }: { page: GuestPageKind; studio: Stu
   const save = () => void studio.edit(websiteEntry(label, { theme }, { theme: { ...theme, guestPages: { ...theme.guestPages, [page]: design } } }));
   return (
     <div className="stack gap-12">
-      <strong>{label}</strong>
-      <Tabs label={label} value={tab} onChange={setTab} tabs={[
+      <div className="stack gap-4"><span className="fine">{label}</span><strong>{sectionLabel}</strong></div>
+      {section === 'page-catalogue' && <Tabs label={sectionLabel} value={tab} onChange={setTab} tabs={[
         { key: 'layout', label: t('studio.ws.tab.layout') }, { key: 'items', label: t('studio.pageDesign.items') }, { key: 'code', label: t('studio.code.title') },
-      ]} />
+      ]} />}
       <fieldset className="ws-fieldset stack gap-12" disabled={!studio.canWrite}>
-        {tab === 'layout' && <>
+        {section === 'page-intro' && <>
+          <LocalizedField label={t('studio.field.headline')} max={140} value={design.heading} onChange={(heading) => patch({ heading })} />
+          <LocalizedField label={t('studio.field.body')} max={600} multiline value={design.description} onChange={(description) => patch({ description })} />
+          {design.code ? <>
+            <CodeFields code={design.code} onChange={(code) => patch({ code })} />
+            <div><button type="button" className="btn btn-sm" onClick={() => patch({ code: null })}>{t('studio.code.remove')}</button></div>
+          </> : <div><button type="button" className="btn btn-sm" onClick={() => patch({ code: PAGE_STARTER })}>{t('studio.code.enable')}</button></div>}
+        </>}
+        {section === 'page-discovery' && <>
+          <label className="check"><input type="checkbox" checked={design.showSearch !== false} onChange={(e) => patch({ showSearch: e.target.checked ? undefined : false })} />{t('studio.pageDesign.showSearch')}</label>
+          <label className="check"><input type="checkbox" checked={design.showCategories !== false} onChange={(e) => patch({ showCategories: e.target.checked ? undefined : false })} />{t('studio.pageDesign.showCategories')}</label>
+        </>}
+        {section === 'page-catalogue' && tab === 'layout' && <>
           <label className="field"><span>{t('studio.pageDesign.cards')}</span><select className="select" value={design.cardStyle ?? ''} onChange={(e) => patch({ cardStyle: e.target.value === 'list' ? 'list' : undefined })}>
             <option value="">{t('studio.pageDesign.grid')}</option><option value="list">{t('studio.pageDesign.list')}</option>
           </select></label>
@@ -316,7 +331,7 @@ function GuestPageInspector({ page, studio }: { page: GuestPageKind; studio: Stu
           </select></label>
           <label className="check"><input type="checkbox" checked={design.showImages !== false} onChange={(e) => patch({ showImages: e.target.checked ? undefined : false })} />{t('studio.pageDesign.photos')}</label>
         </>}
-        {tab === 'items' && <>
+        {section === 'page-catalogue' && tab === 'items' && <>
           {studio.guestMenu && studio.guestMenu.branches.length > 1 && <label className="field"><span>{t('studio.pageDesign.branch')}</span>
             <select className="select" value={studio.guestMenu.branch.code} onChange={(e) => studio.selectGuestBranch(e.target.value)}>
               {studio.guestMenu.branches.map((branch) => <option key={branch.id} value={branch.code}>{locale === 'ar' ? branch.nameAr ?? branch.name : branch.name}</option>)}
@@ -341,7 +356,7 @@ function GuestPageInspector({ page, studio }: { page: GuestPageKind; studio: Stu
           <div><button type="button" className="btn btn-sm" disabled={!design.productOrder?.length}
             onClick={() => patch({ productOrder: [] })}>{t('studio.pageDesign.resetOrder')}</button></div>
         </>}
-        {tab === 'code' && <>
+        {section === 'page-catalogue' && tab === 'code' && <>
           <label className="field"><span>{t('studio.pageDesign.catalogCss')}</span>
             <textarea className="input ws-code-editor" dir="ltr" rows={8} spellCheck={false} maxLength={8000}
               placeholder=".gx-dish { border-radius: 24px; }" aria-invalid={cssInvalid} value={design.catalogCss ?? ''}
@@ -349,11 +364,6 @@ function GuestPageInspector({ page, studio }: { page: GuestPageKind; studio: Stu
           </label>
           <p className="fine m-0">{t('studio.pageDesign.cssHint')} <bdi dir="ltr"><code>{'.gx-grid · .gx-dish · .gx-photo-btn · .gx-dish-body · .gx-price · .gx-add'}</code></bdi></p>
           {cssInvalid && <Notice tone="warn">{t('studio.pageDesign.cssInvalid')}</Notice>}
-          <p className="fine m-0">{t('studio.pageDesign.codeHint')}</p>
-          {design.code ? <>
-            <CodeFields code={design.code} onChange={(code) => patch({ code })} />
-            <div><button type="button" className="btn btn-sm" onClick={() => patch({ code: null })}>{t('studio.code.remove')}</button></div>
-          </> : <div><button type="button" className="btn btn-primary" onClick={() => patch({ code: PAGE_STARTER })}>{t('studio.code.enable')}</button></div>}
         </>}
         <div className="row gap-6">
           <button type="button" className="btn btn-primary" disabled={!dirty || cssInvalid || Boolean(design.code && !design.code.html.trim())} onClick={save}>{t('studio.code.save')}</button>

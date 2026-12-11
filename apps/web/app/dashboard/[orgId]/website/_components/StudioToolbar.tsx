@@ -3,6 +3,7 @@ import { Icon, Menu, SegmentedControl } from '@resuto/ui';
 import { useT } from '@/lib/i18n/client';
 import type { CanvasDevice } from '@/lib/studio-canvas';
 import { Monitor, Redo2, Smartphone, Tablet, Undo2 } from './studio-icons';
+import { studioPagePath } from './studio-pages';
 import type { SaveState, Studio, StudioWorkspace } from './types';
 
 /**
@@ -17,11 +18,10 @@ export function StudioToolbar({ studio, save, onDevice, onLocale, onUndo, onRedo
   const { t } = useT();
   const { state, history, canWrite, canPublish } = studio;
   const w = state.website;
-  const slug = state.publicPath.replace(/^\/r\//, '');
   const pages = [
-    { key: 'home', label: t('studio.ws.page.home'), href: state.publicPath },
-    { key: 'menu', label: t('studio.ws.page.menu'), href: `/m/${slug}` },
-    { key: 'order', label: t('studio.ws.page.order'), href: `/order/${slug}` },
+    { key: 'home', label: t('studio.ws.page.home'), href: studioPagePath(state.publicPath, 'home') },
+    { key: 'menu', label: t('studio.ws.page.menu'), href: studioPagePath(state.publicPath, 'menu') },
+    { key: 'order', label: t('studio.ws.page.order'), href: studioPagePath(state.publicPath, 'order') },
   ] as const;
   const active = pages.find((p) => p.key === studio.page) ?? pages[0];
   const publicUrl = typeof window === 'undefined' ? active.href : `${window.location.origin}${active.href}`;
@@ -65,7 +65,7 @@ export function StudioToolbar({ studio, save, onDevice, onLocale, onUndo, onRedo
         <button type="button" className="btn btn-sm" onClick={onHistory}>{t('studio.ws.versions')}</button>
         {/* Editing happens here; the public site is what guests see (opens in a new tab, its real address). */}
         {w.publishedRevision > 0
-          ? <a className="btn btn-sm" href={active.href} target="_blank" rel="noopener" title={publicUrl} aria-label={t('studio.ws.openPublicAria', { url: publicUrl })}>{t('studio.ws.openPublic')} ↗</a>
+          ? <a key={active.key} className="btn btn-sm" href={active.href} target="_blank" rel="noopener" title={publicUrl} aria-label={t('studio.ws.openPublicAria', { url: publicUrl })}>{active.key === 'home' ? t('studio.ws.openPublic') : t('studio.ws.page.openSelected', { page: active.label })} ↗</a>
           : <span className="fine" title={publicUrl}>{t('studio.ws.notPublicYet')}</span>}
         {canPublish && <button type="button" className="btn btn-sm btn-primary" disabled={!w.hasUnpublishedChanges} onClick={() => void studio.publish()}>{t('studio.publish.cta')}</button>}
       </span>

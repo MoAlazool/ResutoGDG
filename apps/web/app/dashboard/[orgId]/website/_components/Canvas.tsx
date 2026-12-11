@@ -10,6 +10,7 @@ import { MenuBrowser, type Cart } from '@/components/guest/menu';
 import { GuestPageCode } from '@/components/guest/page-design';
 import { ConsumerHeader, Cover } from '@/components/guest/shell';
 import type { StudioPage } from './types';
+import { loc } from '@/app/r/[slug]/_components/site-utils';
 import { SiteView } from '@/app/r/[slug]/_components/SiteView';
 import { loadSiteCopy } from './site-copy';
 import './canvas-frame.css';
@@ -128,13 +129,15 @@ export function Canvas({ site, page = 'home', guestMenu, locale, device, selecte
             {page === 'home' ? <SiteView site={site} locale={locale} t={tr} preview /> : guestMenu && (
               <div className="gx">
                 <ConsumerHeader org={guestMenu.org} branch={guestMenu.branch} menuHref={null} reserveHref={null} />
+                <div className="site-block" data-sid="page-intro">
                 {site.guestPages?.[page]?.code
                   ? <GuestPageCode design={site.guestPages[page]!} menu={guestMenu} locale={locale} title={guestMenu.org.name} />
                   : <Cover image={null} overline={locale === 'ar' ? guestMenu.org.nameAr ?? guestMenu.org.name : guestMenu.org.name}
-                    title={tr(page === 'menu' ? 'core.guest.menuOnly.title' : 'core.guest.cover.title')}
-                    body={tr(page === 'menu' ? 'core.guest.menuOnly.body' : 'core.guest.cover.body')} />}
+                    title={loc(site.guestPages?.[page]?.heading, locale) || tr(page === 'menu' ? 'core.guest.menuOnly.title' : 'core.guest.cover.title')}
+                    body={loc(site.guestPages?.[page]?.description, locale) || tr(page === 'menu' ? 'core.guest.menuOnly.body' : 'core.guest.cover.body')} />}
+                </div>
                 <main className="gx-main">
-                  <MenuBrowser designPage={page} menu={guestMenu} design={site.guestPages?.[page]} cart={PREVIEW_CART}
+                  <MenuBrowser previewSections designPage={page} menu={guestMenu} design={site.guestPages?.[page]} cart={PREVIEW_CART}
                     ordering={page === 'order' && (guestMenu.branch.acceptsPickup || guestMenu.branch.acceptsDelivery)} onOpen={() => undefined} />
                 </main>
               </div>

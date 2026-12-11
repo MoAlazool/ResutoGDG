@@ -9,7 +9,8 @@ export function GuestPageCode({ design, menu, locale, title }: {
   const products = orderGuestProducts(menu?.categories.flatMap((category) => category.products) ?? [], design.productOrder);
   return <SectionCode section={{ id: 'guest-page', kind: 'custom', content: {
     code: design.code,
-    headline: { en: menu?.org.name ?? title, ar: menu?.org.nameAr ?? undefined },
+    headline: design.heading ?? { en: menu?.org.name ?? title, ar: menu?.org.nameAr ?? undefined },
+    body: design.description,
     products: products.map((p) => ({ ...p, currency: menu?.org.currency ?? 'EGP' })),
   } }} locale={locale} title={title} />;
 }

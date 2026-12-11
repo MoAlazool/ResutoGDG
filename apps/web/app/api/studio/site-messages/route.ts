@@ -11,5 +11,5 @@ const pick = (l: 'en' | 'ar') => Object.fromEntries(Object.entries(dictionaries[
  * published restaurant page shows), built into a static file.
  */
 export function GET() {
-  return Response.json({ en: pick('en'), ar: pick('ar') }, { headers: { 'Cache-Control': 'public, max-age=3600' } });
+  return Response.json({ en: pick('en'), ar: pick('ar') }, { headers: { 'Cache-Control': 'public, max-age=0, must-revalidate' } });
 }
