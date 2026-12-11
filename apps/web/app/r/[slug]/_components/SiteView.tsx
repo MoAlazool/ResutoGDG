@@ -35,7 +35,12 @@ export function SiteView({ site, locale, t, preview = false, hostLinks }: {
     '--site-bg': site.theme.backgroundColor,
   } as CSSProperties;
   const name = pickName(locale, site.org.name, site.org.nameAr);
-  const body = site.sections.map((s) => <Block key={s.id} s={s} ctx={ctx} />);
+  const body = site.homepageCode ? (
+    <SectionCode section={{ id: 'homepage', kind: 'custom', content: {
+      code: site.homepageCode, headline: { en: site.org.name, ar: site.org.nameAr ?? undefined },
+      body: site.theme.tagline, products: site.menuHighlights,
+    } }} locale={locale} title={name} />
+  ) : site.sections.map((s) => <Block key={s.id} s={s} ctx={ctx} />);
   if (site.template === 'smash') {
     return (
       <div className="bg-app site-root" style={vars} data-template="smash" data-preview={preview || undefined}>
@@ -115,7 +120,7 @@ function Block({ s, ctx }: { s: Section; ctx: Ctx }) {
 function SectionView({ s, ctx }: { s: Section; ctx: Ctx }): ReactNode {
   const smash = ctx.site.template === 'smash';
   if (s.content.code && (s.kind === 'offers' || s.kind === 'custom')) {
-    return <SectionCode section={s} locale={ctx.locale} title={ctx.t(`studio.kind.${s.kind}`)} />;
+    return <SectionCode section={s} locale={ctx.locale} title={ctx.t('studio.site.customSection')} />;
   }
   switch (s.kind) {
     case 'hero': return smash ? <SmashHero s={s} ctx={ctx} /> : <OliveHero s={s} ctx={ctx} />;

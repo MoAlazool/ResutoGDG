@@ -5,9 +5,9 @@ import { SiteView } from './SiteView';
 
 vi.mock('@/lib/i18n/client', () => ({ LanguageToggle: () => null }));
 
-function render(layout: PublicSiteSection['content']['layout']) {
+function render(layout: PublicSiteSection['content']['layout'], homepageCode?: PublicSite['homepageCode']) {
   const site: PublicSite = {
-    slug: 'test', revision: 1, publishedAt: null, preview: true, template: 'minimal', canonicalHost: null,
+    slug: 'test', homepageCode, revision: 1, publishedAt: null, preview: true, template: 'minimal', canonicalHost: null,
     org: { name: 'Test', nameAr: 'تجربة', currency: 'EGP', country: 'EG', defaultLocale: 'ar', demo: false },
     theme: { primaryColor: '#173f36', accentColor: '#ffdd99', backgroundColor: '#ffffff', font: 'manrope', logoUrl: null, heroUrl: null, tagline: {} },
     seo: { title: {}, description: {}, ogImageUrl: null },
@@ -37,4 +37,12 @@ describe('Studio offer card settings', () => {
     expect(html).not.toContain('100.00');
     expect(html).toContain('/soup.jpg');
   });
+});
+
+it('replaces the homepage sections with the saved site code in an isolated frame', () => {
+  const html = render(undefined, { html: '<h1>{{headline}}</h1>', css: 'h1 { color: green; }', desktopHeight: 520, mobileHeight: 720 });
+  expect(html).toContain('sandbox=""');
+  expect(html).toContain('h1 { color: green; }');
+  expect(html).toContain('تجربة');
+  expect(html).not.toContain('/soup.jpg');
 });

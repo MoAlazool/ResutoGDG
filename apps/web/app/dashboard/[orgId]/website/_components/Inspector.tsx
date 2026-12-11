@@ -1,7 +1,7 @@
 'use client';
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useState } from 'react';
-import type { SectionContent, SectionLayout, WebsiteTheme } from '@resuto/contracts';
+import type { SectionContent, SectionLayout, WebsiteCode, WebsiteTheme } from '@resuto/contracts';
 // Zod-free lists and rules: the editor's bundle stays out of the shared contracts module (bundle budget).
 import { SECTION_ALIGNS, SECTION_SPACINGS, SECTION_TONES, TEMPLATE_FAMILIES, sectionContentIssues } from '@resuto/contracts/lite';
 import { EmptyState, Notice, SegmentedControl, Skeleton, Tabs } from '@resuto/ui';
@@ -91,15 +91,7 @@ function SectionInspector({ studio, section }: { studio: Studio; section: Sectio
           <div className="stack gap-12">
             <p className="fine m-0">{t('studio.code.hint')}</p>
             {c.code ? <>
-              <label className="field"><span>HTML</span>
-                <textarea className="input ws-code-editor" dir="ltr" spellCheck={false} rows={12} maxLength={12000}
-                  value={c.code.html} onChange={(e) => set('code', { ...c.code!, html: e.target.value })} />
-              </label>
-              <label className="field"><span>CSS</span>
-                <textarea className="input ws-code-editor" dir="ltr" spellCheck={false} rows={10} maxLength={8000}
-                  value={c.code.css} onChange={(e) => set('code', { ...c.code!, css: e.target.value })} />
-              </label>
-              <p className="fine m-0">{t('studio.code.bindings')} <bdi dir="ltr"><code>{'{{name}} · {{price}} · {{oldPrice}}'}</code></bdi></p>
+              <CodeFields code={c.code} onChange={(code) => set('code', code)} />
               <div><button type="button" className="btn btn-sm" onClick={() => set('code', null)}>{t('studio.code.remove')}</button></div>
             </> : <div><button type="button" className="btn btn-primary" onClick={() => set('code', {
               html: `<section>
@@ -246,20 +238,81 @@ function ItemsField({ kind, value, onChange }: { kind: 'faq' | 'testimonials'; v
 }
 
 // --- Site -----------------------------------------------------------------------------------------------------------
-type SiteTab = 'design' | 'seo' | 'domains';
+const SITE_TABS = ['design', 'code', 'seo', 'domains'] as const;
+type SiteTab = (typeof SITE_TABS)[number];
 
 function SiteInspector({ studio, initialTab }: { studio: Studio; initialTab: string }) {
   const { t } = useT();
-  const [tab, setTab] = useState<SiteTab>((['design', 'seo', 'domains'] as const).includes(initialTab as SiteTab) ? initialTab as SiteTab : 'design');
+  const [tab, setTab] = useState<SiteTab>(SITE_TABS.includes(initialTab as SiteTab) ? initialTab as SiteTab : 'design');
   return (
     <div className="stack gap-12">
       <Tabs label={t('studio.ws.siteTabs')} value={tab} onChange={setTab} tabs={[
-        { key: 'design', label: t('studio.tab.design') }, { key: 'seo', label: t('studio.tab.seo') }, { key: 'domains', label: t('studio.tab.domains') },
+        { key: 'design', label: t('studio.tab.design') }, { key: 'code', label: t('studio.code.siteTitle') }, { key: 'seo', label: t('studio.tab.seo') }, { key: 'domains', label: t('studio.tab.domains') },
       ]} />
       {tab === 'design' && <DesignInspector studio={studio} />}
+      {tab === 'code' && <SiteCodeInspector studio={studio} />}
       {tab === 'seo' && <SeoInspector studio={studio} />}
       {tab === 'domains' && <DomainsPanel orgId={studio.orgId} canManage={studio.canPublish} />}
     </div>
+  );
+}
+
+function CodeFields({ code, onChange }: { code: WebsiteCode; onChange: (code: WebsiteCode) => void }) {
+  const { t } = useT();
+  return <>
+    <label className="field"><span>HTML</span>
+      <textarea className="input ws-code-editor" dir="ltr" spellCheck={false} rows={12} maxLength={12000}
+        value={code.html} onChange={(e) => onChange({ ...code, html: e.target.value })} />
+    </label>
+    <label className="field"><span>CSS</span>
+      <textarea className="input ws-code-editor" dir="ltr" spellCheck={false} rows={10} maxLength={8000}
+        value={code.css} onChange={(e) => onChange({ ...code, css: e.target.value })} />
+    </label>
+    <p className="fine m-0">{t('studio.code.bindings')} <bdi dir="ltr"><code>{'{{name}} · {{price}} · {{oldPrice}}'}</code></bdi></p>
+  </>;
+}
+
+function SiteCodeInspector({ studio }: { studio: Studio }) {
+  const { t } = useT();
+  const theme = studio.state.website.theme;
+  const saved = theme.homepageCode ?? null;
+  const [code, setCode] = useState<WebsiteCode | null>(saved);
+  useEffect(() => setCode(saved), [saved]);
+  const dirty = JSON.stringify(code) !== JSON.stringify(saved);
+  useEffect(() => { studio.setDirty(dirty); return () => studio.setDirty(false); }, [dirty, studio.setDirty]);
+  const save = () => void studio.edit(websiteEntry(t('studio.code.siteTitle'), { theme }, { theme: { ...theme, homepageCode: code } }));
+  return (
+    <fieldset className="ws-fieldset stack gap-12" disabled={!studio.canWrite}>
+      <p className="fine m-0">{t('studio.code.siteHint')}</p>
+      {code ? <>
+        <CodeFields code={code} onChange={setCode} />
+        <div><button type="button" className="btn btn-sm" onClick={() => setCode(null)}>{t('studio.code.remove')}</button></div>
+      </> : <div><button type="button" className="btn btn-primary" onClick={() => setCode({
+        html: `<header>
+  <h1>{{headline}}</h1>
+  <p>{{body}}</p>
+</header>
+<section class="menu">
+  {{#products}}
+  <article>
+    <h2>{{name}}</h2>
+    <p>{{description}}</p>
+    {{#discount}}<s>{{oldPrice}}</s>{{/discount}} <strong>{{price}}</strong>
+  </article>
+  {{/products}}
+</section>`,
+        css: `header { padding: clamp(32px, 8vw, 96px); background: #173f36; color: #fff; }
+h1 { font-size: clamp(2rem, 5vw, 4rem); margin: 0; }
+.menu { padding: clamp(16px, 5vw, 56px); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; }
+article { padding: 20px; border: 1px solid #ddd; border-radius: 16px; }
+s { color: #a52821; }`,
+        desktopHeight: 960, mobileHeight: 1440,
+      })}>{t('studio.code.siteEnable')}</button></div>}
+      {(code || dirty) && <div className="row gap-6">
+        <button type="button" className="btn btn-primary" disabled={!dirty || Boolean(code && !code.html.trim())} onClick={save}>{t('studio.code.save')}</button>
+        <button type="button" className="btn btn-ghost" disabled={!dirty} onClick={() => setCode(saved)}>{t('studio.ws.discard')}</button>
+      </div>}
+    </fieldset>
   );
 }
 

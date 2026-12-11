@@ -20,7 +20,17 @@ export const studioText = (max: number) =>
   z.object({ en: z.string().trim().max(max).optional(), ar: z.string().trim().max(max).optional() }).strict();
 export type LocalizedText = { en?: string; ar?: string };
 
+export const sectionCode = z.object({
+  html: z.string().trim().min(1).max(12000),
+  css: z.string().max(8000).default(''),
+  desktopHeight: z.number().int().min(160).max(2400).default(520),
+  mobileHeight: z.number().int().min(160).max(3200).default(720),
+}).strict();
+
+export type WebsiteCode = z.infer<typeof sectionCode>;
+
 export const websiteTheme = z.object({
+  homepageCode: sectionCode.nullable().optional(),
   primaryColor: hex.optional(),
   accentColor: hex.optional(),
   backgroundColor: hex.optional(),
@@ -60,13 +70,6 @@ export type SectionLayout = z.infer<typeof sectionLayout>;
 
 /** An offer code (promotions.code) a section shows; the badge comes from that promotion when it is live. */
 export const sectionPromotionCode = z.string().trim().regex(/^[A-Za-z0-9_-]{3,32}$/, '3–32 letters, digits, - or _');
-
-export const sectionCode = z.object({
-  html: z.string().trim().min(1).max(12000),
-  css: z.string().max(8000).default(''),
-  desktopHeight: z.number().int().min(160).max(2400).default(520),
-  mobileHeight: z.number().int().min(160).max(3200).default(720),
-}).strict();
 
 export const sectionContent = z.object({
   code: sectionCode.nullable().optional(),
@@ -313,6 +316,7 @@ export interface PublicSiteSection {
 
 export interface PublicSite {
   slug: string;
+  homepageCode?: WebsiteCode | null;
   revision: number;
   publishedAt: string | null;
   preview: boolean;

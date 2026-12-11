@@ -126,7 +126,11 @@ export function websiteOps(deps: { studio: StudioService }): OpHandler[] {
       if (run.origin === 'mcp') {
         const coded = await tx.maybeOne(
           `select 1 from website_sections where org_id = $1 and is_visible
-             and jsonb_typeof(content->'code') = 'object' limit 1`, [ctx.orgId]);
+             and jsonb_typeof(content->'code') = 'object'
+           union all
+           select 1 from websites where org_id = $1
+             and jsonb_typeof(theme->'homepageCode') = 'object'
+           limit 1`, [ctx.orgId]);
         if (coded) throw conflict('owner_approval_required', 'Preview the custom code in Studio and publish from Studio.');
       }
       return deps.studio.publishTx(tx, ctx, input.note ?? null);

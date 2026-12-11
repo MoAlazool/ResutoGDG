@@ -150,6 +150,7 @@ export class SiteBuilderService {
           description: doc.seo?.description ?? {},
           ogImageUrl: urlOf(doc.seo?.ogMediaId) ?? urlOf(doc.theme?.heroMediaId),
         },
+        ...(doc.theme?.homepageCode ? { homepageCode: doc.theme.homepageCode } : {}),
         sections: sections.map((s): PublicSiteSection => ({
           id: s.id,
           kind: s.kind as SectionKind,
