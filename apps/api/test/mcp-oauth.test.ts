@@ -92,7 +92,10 @@ describe('client registration', () => {
     docs.set(CIMD, { client_id: 'https://someone-else.test/client.json', client_name: 'Spoof', redirect_uris: ['https://app.example-ai.test/callback'] });
     const spoof = await post('authorize', { ...base, client_id: CIMD });
     expect(spoof.body).toMatchObject({ kind: 'error', error: 'invalid_client' });
-    docs.set(CIMD, { client_id: CIMD, client_name: 'Example AI', redirect_uris: ['https://app.example-ai.test/callback'], token_endpoint_auth_method: 'none' });
+    const metadata = { client_id: CIMD, client_name: 'Example AI', redirect_uris: ['https://app.example-ai.test/callback'], token_endpoint_auth_method: 'private_key_jwt' };
+    docs.set(CIMD, { ...metadata, token_endpoint_auth_methods_supported: ['private_key_jwt'] });
+    expect((await post('authorize', { ...base, client_id: CIMD })).body).toMatchObject({ kind: 'error', error: 'invalid_client' });
+    docs.set(CIMD, { ...metadata, token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'] });
     const ok = await post('authorize', { ...base, client_id: CIMD });
     expect(ok.body.kind).toBe('consent');
     const unlisted = await post('authorize', { ...base, client_id: CIMD, redirect_uri: 'https://app.example-ai.test/other' });

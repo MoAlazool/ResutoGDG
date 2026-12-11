@@ -173,7 +173,13 @@ export class McpOAuthService {
       throw new OAuthError('invalid_client', 'The client metadata document must list 1 to 10 https or loopback redirect_uris');
     }
     if (typeof doc.client_name !== 'string' || !doc.client_name.trim()) throw new OAuthError('invalid_client', 'The client metadata document must include client_name');
-    if (doc.token_endpoint_auth_method && doc.token_endpoint_auth_method !== 'none') {
+    // The CIMD methods array is the capability list. Its legacy singular field may name a preferred method.
+    // Use the intersection with this server's public-client-only policy, and keep S256 PKCE on the exchange.
+    const methods: unknown = doc.token_endpoint_auth_methods_supported;
+    const supportsPublicClient = methods === undefined
+      ? doc.token_endpoint_auth_method === undefined || doc.token_endpoint_auth_method === 'none'
+      : Array.isArray(methods) && methods.every((method) => typeof method === 'string') && methods.includes('none');
+    if (!supportsPublicClient) {
       throw new OAuthError('invalid_client', 'Only public clients (token_endpoint_auth_method "none") are supported');
     }
     return { name: doc.client_name.trim().slice(0, 120), clientUri: typeof doc.client_uri === 'string' && /^https:\/\//.test(doc.client_uri) ? doc.client_uri.slice(0, 300) : null,
