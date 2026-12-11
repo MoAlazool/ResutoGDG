@@ -29,7 +29,21 @@ export const sectionCode = z.object({
 
 export type WebsiteCode = z.infer<typeof sectionCode>;
 
+import { GUEST_PAGE_BUILTINS } from './studio-sections';
+export const guestPageSection = z.object({
+  id: z.union([z.enum(GUEST_PAGE_BUILTINS), uuid]),
+  visible: z.boolean(),
+  title: studioText(140).optional(),
+  body: studioText(2000).optional(),
+  code: sectionCode.nullable().optional(),
+}).strict();
+export type GuestPageSection = z.infer<typeof guestPageSection>;
+
 export const guestPageDesign = z.object({
+  sections: z.array(guestPageSection).max(32).refine((sections) => {
+    const ids = new Set(sections.map((section) => section.id));
+    return ids.size === sections.length && GUEST_PAGE_BUILTINS.every((id) => ids.has(id));
+  }, 'Each built-in section must appear exactly once').optional(),
   heading: studioText(140).optional(),
   description: studioText(600).optional(),
   showSearch: z.boolean().optional(),

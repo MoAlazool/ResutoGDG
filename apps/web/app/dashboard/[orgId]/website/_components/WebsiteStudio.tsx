@@ -228,7 +228,7 @@ export function WebsiteStudio({ orgId, can }: { orgId: string; can: (p: 'studio:
     orgId, state: site.data, preview, page, guestMenu: guest.pending ? null : guest.data ?? null,
     selectGuestBranch,
     selectPage: (next) => { if (next === page) return; selectGuestBranch(''); setPage(next); setSelected(next === 'home' ? null : 'page-intro'); setNavTab('sections'); setWorkspace('design'); },
-    canWrite, canPublish, selected, select, edit, history, refresh, setDirty, reloadPreview: loadPreview, openOptimize: () => { setWorkspace('optimize'); setFocus(false); }, device, canvasLocale,
+    canWrite, canPublish, selected, select, edit, history, refresh, hasUnsavedChanges: dirty, isSaving: save === 'saving', setDirty, reloadPreview: loadPreview, openOptimize: () => { setWorkspace('optimize'); setFocus(false); }, device, canvasLocale,
     proposal, setProposal: (p) => { setProposal(p); setCompare('after'); if (p) setMode('ai'); }, compare, setCompare, publish,
   };
   const shown = page === 'home' && proposal && compare === 'after' && proposal.after ? proposal.after : preview;

@@ -1,7 +1,7 @@
 'use client';
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useState } from 'react';
-import type { GuestPageDesign, GuestPageKind, SectionContent, SectionLayout, WebsiteCode, WebsiteTheme } from '@resuto/contracts';
+import type { GuestPageDesign, GuestPageKind, GuestPageSection, SectionContent, SectionLayout, WebsiteCode, WebsiteTheme } from '@resuto/contracts';
 // Zod-free lists and rules: the editor's bundle stays out of the shared contracts module (bundle budget).
 import { SECTION_ALIGNS, SECTION_SPACINGS, SECTION_TONES, TEMPLATE_FAMILIES, sectionContentIssues } from '@resuto/contracts/lite';
 import { EmptyState, Notice, SegmentedControl, Skeleton, Tabs } from '@resuto/ui';
@@ -12,7 +12,8 @@ import { compileCatalogCss } from '@/components/guest/catalog-css';
 import { orderGuestProducts } from '@/components/guest/product-order';
 import { LocalizedField, MediaField } from './EditorPanels';
 import { MediaPicker } from './MediaLibrary';
-import { sectionTitle } from './Navigator';
+import { guestPageSections } from '@/components/guest/page-sections';
+import { guestSectionTitle, sectionTitle } from './Navigator';
 import { GUEST_SECTIONS } from './studio-pages';
 import type { InspectorMode, SectionRow, Studio } from './types';
 
@@ -288,8 +289,11 @@ function GuestPageInspector({ page, studio }: { page: GuestPageKind; studio: Stu
   const saved = theme.guestPages?.[page];
   const [design, setDesign] = useState<GuestPageDesign>(saved ?? {});
   const [tab, setTab] = useState<'layout' | 'items' | 'code'>('layout');
-  const section = GUEST_SECTIONS.find((id) => id === studio.selected) ?? 'page-intro';
-  const sectionLabel = t(`studio.pageDesign.section.${section}`);
+  const sections = guestPageSections(design);
+  const activeSection = sections.find((item) => item.id === studio.selected) ?? sections[0]!;
+  const section = activeSection.id;
+  const sectionLabel = guestSectionTitle(activeSection, locale, t);
+  const custom = !GUEST_SECTIONS.some((id) => id === section);
   const [filter, setFilter] = useState('');
   useEffect(() => setDesign(saved ?? {}), [saved]);
   const dirty = JSON.stringify(design) !== JSON.stringify(saved ?? {});
@@ -297,6 +301,14 @@ function GuestPageInspector({ page, studio }: { page: GuestPageKind; studio: Stu
   const cssInvalid = Boolean(design.catalogCss && compileCatalogCss(design.catalogCss, page) === null);
   const label = t(page === 'menu' ? 'studio.ws.page.menu' : 'studio.ws.page.order');
   const patch = (next: Partial<GuestPageDesign>) => setDesign((current) => ({ ...current, ...next }));
+  const patchSection = (next: Partial<GuestPageSection>) => patch({ sections: sections.map((item) => item.id === section ? { ...item, ...next } : item) });
+  const sectionCodeEditor = () => activeSection.code ? <>
+    <CodeFields code={activeSection.code} onChange={(code) => patchSection({ code })} />
+    <div><button type="button" className="btn btn-sm" onClick={() => patchSection({ code: null })}>{t('studio.code.remove')}</button></div>
+  </> : <div><button type="button" className="btn btn-sm" onClick={() => patchSection({ code: {
+    html: '<div><h2>{{headline}}</h2><p>{{body}}</p></div>',
+    css: 'div { padding: 24px; } h2 { margin-block-start: 0; }', desktopHeight: 180, mobileHeight: 220,
+  } })}>{t('studio.code.enable')}</button></div>;
   const products = orderGuestProducts(studio.guestMenu?.categories.flatMap((category) => category.products) ?? [], design.productOrder);
   const ids = products.map((p) => p.id);
   const save = () => void studio.edit(websiteEntry(label, { theme }, { theme: { ...theme, guestPages: { ...theme.guestPages, [page]: design } } }));
@@ -306,7 +318,12 @@ function GuestPageInspector({ page, studio }: { page: GuestPageKind; studio: Stu
       {section === 'page-catalogue' && <Tabs label={sectionLabel} value={tab} onChange={setTab} tabs={[
         { key: 'layout', label: t('studio.ws.tab.layout') }, { key: 'items', label: t('studio.pageDesign.items') }, { key: 'code', label: t('studio.code.title') },
       ]} />}
-      <fieldset className="ws-fieldset stack gap-12" disabled={!studio.canWrite}>
+      <fieldset className="ws-fieldset stack gap-12" disabled={!studio.canWrite || studio.isSaving}>
+        {custom && <>
+          <LocalizedField label={t('studio.field.headline')} max={140} value={activeSection.title} onChange={(title) => patchSection({ title })} />
+          <LocalizedField label={t('studio.field.body')} max={2000} multiline value={activeSection.body} onChange={(body) => patchSection({ body })} />
+          {sectionCodeEditor()}
+        </>}
         {section === 'page-intro' && <>
           <LocalizedField label={t('studio.field.headline')} max={140} value={design.heading} onChange={(heading) => patch({ heading })} />
           <LocalizedField label={t('studio.field.body')} max={600} multiline value={design.description} onChange={(description) => patch({ description })} />
@@ -318,6 +335,7 @@ function GuestPageInspector({ page, studio }: { page: GuestPageKind; studio: Stu
         {section === 'page-discovery' && <>
           <label className="check"><input type="checkbox" checked={design.showSearch !== false} onChange={(e) => patch({ showSearch: e.target.checked ? undefined : false })} />{t('studio.pageDesign.showSearch')}</label>
           <label className="check"><input type="checkbox" checked={design.showCategories !== false} onChange={(e) => patch({ showCategories: e.target.checked ? undefined : false })} />{t('studio.pageDesign.showCategories')}</label>
+          {sectionCodeEditor()}
         </>}
         {section === 'page-catalogue' && tab === 'layout' && <>
           <label className="field"><span>{t('studio.pageDesign.cards')}</span><select className="select" value={design.cardStyle ?? ''} onChange={(e) => patch({ cardStyle: e.target.value === 'list' ? 'list' : undefined })}>
@@ -364,9 +382,10 @@ function GuestPageInspector({ page, studio }: { page: GuestPageKind; studio: Stu
           </label>
           <p className="fine m-0">{t('studio.pageDesign.cssHint')} <bdi dir="ltr"><code>{'.gx-grid · .gx-dish · .gx-photo-btn · .gx-dish-body · .gx-price · .gx-add'}</code></bdi></p>
           {cssInvalid && <Notice tone="warn">{t('studio.pageDesign.cssInvalid')}</Notice>}
+          {sectionCodeEditor()}
         </>}
         <div className="row gap-6">
-          <button type="button" className="btn btn-primary" disabled={!dirty || cssInvalid || Boolean(design.code && !design.code.html.trim())} onClick={save}>{t('studio.code.save')}</button>
+          <button type="button" className="btn btn-primary" disabled={!dirty || cssInvalid || Boolean(design.code && !design.code.html.trim()) || sections.some((item) => item.code && !item.code.html.trim())} onClick={save}>{t('studio.code.save')}</button>
           <button type="button" className="btn btn-ghost" disabled={!dirty} onClick={() => setDesign(saved ?? {})}>{t('studio.ws.discard')}</button>
         </div>
       </fieldset>

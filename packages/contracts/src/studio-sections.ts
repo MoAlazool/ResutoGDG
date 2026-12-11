@@ -1,3 +1,5 @@
+export const GUEST_PAGE_BUILTINS = ['page-intro', 'page-discovery', 'page-catalogue'] as const;
+
 // Website section kinds and their content rules (21-STUDIO). Zod-free: the editor imports these from
 // '@resuto/contracts/lite' so its bundle (and every page sharing the full contracts module) does not grow with them;
 // studio.ts builds the request schemas from the same lists.

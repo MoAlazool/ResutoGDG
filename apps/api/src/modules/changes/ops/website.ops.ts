@@ -131,7 +131,8 @@ export function websiteOps(deps: { studio: StudioService }): OpHandler[] {
            select 1 from websites where org_id = $1
              and (jsonb_typeof(theme->'homepageCode') = 'object'
                or jsonb_typeof(theme#>'{guestPages,menu,code}') = 'object'
-               or jsonb_typeof(theme#>'{guestPages,order,code}') = 'object')
+               or jsonb_typeof(theme#>'{guestPages,order,code}') = 'object'
+               or jsonb_path_exists(theme, '$.guestPages.*.sections[*] ? (@.visible == true && @.code.type() == "object")'))
            limit 1`, [ctx.orgId]);
         if (coded) throw conflict('owner_approval_required', 'Preview the custom code in Studio and publish from Studio.');
       }

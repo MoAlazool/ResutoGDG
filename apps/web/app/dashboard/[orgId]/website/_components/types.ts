@@ -45,6 +45,8 @@ export interface Studio {
   history: DraftHistory;
   /** Reloads the draft after a change made outside the history (template, restore, an applied change set). */
   refresh: (opts?: { clearHistory?: boolean }) => Promise<void>;
+  hasUnsavedChanges: boolean;
+  isSaving: boolean;
   setDirty: (dirty: boolean) => void;
   /** Reloads the draft preview (after a change that does not move the draft revision, e.g. an image's alt text). */
   reloadPreview: () => Promise<void>;

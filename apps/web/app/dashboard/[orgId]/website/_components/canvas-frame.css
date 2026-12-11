@@ -13,4 +13,4 @@
   background:var(--ok-bg);color:var(--ok-fg);font-size:12px;font-weight:600;line-height:1.6}
 .canvas-root .site-block[data-diff=changed]::before{background:var(--info-bg);color:var(--info-fg)}
 .canvas-root .site-empty-block{margin:0;padding:28px 5%;color:var(--text-muted);font-size:14px;text-align:center;border:1px dashed var(--border-strong)}
-.canvas-root .site-block[data-sid="page-intro"] iframe{pointer-events:none}
+.canvas-root .gx-page-section[data-sid] iframe{pointer-events:none}

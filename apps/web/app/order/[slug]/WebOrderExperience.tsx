@@ -73,11 +73,13 @@ export function WebOrderExperience({ slug, branchCode, initialMenu, design }: { 
   const canOrder = !!b && (b.acceptsPickup || b.acceptsDelivery);
   const suggestions = useSuggestions(sheet === 'cart' ? `/public/order/${encodeURIComponent(slug)}/suggestions` : null, cart.items.map((i) => i.productId), undefined, { branch: b?.code });
 
+  const intro = design?.code ? <GuestPageCode design={design} menu={menu} locale={locale} title={t('core.guest.cover.title')} /> : <Cover image={menu?.cover ?? null} overline={org ? pick(locale, org.name, org.nameAr) : ''} title={loc(design?.heading, locale) || t('core.guest.cover.title')} body={loc(design?.description, locale) || t('core.guest.cover.body')} />;
+
   return (
     <div className="gx">
       <MetaPixel slug={slug} view="ViewContent" />
       <ConsumerHeader org={org} branch={b} menuHref={null} reserveHref={org && menu?.branches.some((x) => x.acceptsReservations) ? `/reserve/${org.slug}` : null} />
-      {design?.code ? <GuestPageCode design={design} menu={menu} locale={locale} title={t('core.guest.cover.title')} /> : <Cover image={menu?.cover ?? null} overline={org ? pick(locale, org.name, org.nameAr) : ''} title={loc(design?.heading, locale) || t('core.guest.cover.title')} body={loc(design?.description, locale) || t('core.guest.cover.body')} />}
+      {!design?.sections && intro}
       <main className="gx-main">
         {error && <div className="gx-note is-danger" role="alert">{error}</div>}
         {menu && b ? (
@@ -91,7 +93,7 @@ export function WebOrderExperience({ slug, branchCode, initialMenu, design }: { 
               ) : pick(locale, b.name, b.nameAr)}</span>
               <span>{canOrder ? t('core.guest.context.fulfilment') : t('core.guest.context.notTaking')}</span>
             </div>
-            <MenuBrowser designPage="order" design={design} menu={menu} cart={cart} onOpen={setProduct} ordering={canOrder} assistant={canOrder ? <AssistantCard onOpen={() => setSheet('assistant')} /> : null} />
+            <MenuBrowser intro={design?.sections ? intro : undefined} designPage="order" design={design} menu={menu} cart={cart} onOpen={setProduct} ordering={canOrder} assistant={canOrder ? <AssistantCard onOpen={() => setSheet('assistant')} /> : null} />
           </>
         ) : !error && <><p className="gx-fine" role="status">{t('core.guest.shell.loading')}</p><MenuSkeleton /></>}
       </main>

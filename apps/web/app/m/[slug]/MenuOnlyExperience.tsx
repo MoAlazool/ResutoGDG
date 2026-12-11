@@ -49,10 +49,12 @@ export function MenuOnlyExperience({ slug, branchCode, initialMenu, design }: { 
   // The header links to the restaurant's site only through its slug; a menu-only restaurant may have none, so omit it.
   const shellOrg = org ? { name: org.name, nameAr: org.nameAr } : null;
 
+  const intro = design?.code ? <GuestPageCode design={design} menu={menu} locale={locale} title={t('core.guest.menuOnly.title')} /> : <Cover image={null} overline={org ? pick(locale, org.name, org.nameAr) : ''} title={loc(design?.heading, locale) || t('core.guest.menuOnly.title')} body={loc(design?.description, locale) || t('core.guest.menuOnly.body')} />;
+
   return (
     <div className="gx gx-menu-only">
       <ConsumerHeader org={shellOrg} branch={b} menuHref={null} reserveHref={null} />
-      {design?.code ? <GuestPageCode design={design} menu={menu} locale={locale} title={t('core.guest.menuOnly.title')} /> : <Cover image={null} overline={org ? pick(locale, org.name, org.nameAr) : ''} title={loc(design?.heading, locale) || t('core.guest.menuOnly.title')} body={loc(design?.description, locale) || t('core.guest.menuOnly.body')} />}
+      {!design?.sections && intro}
       <main className="gx-main">
         {error && <div className="gx-note is-danger" role="alert">{error}</div>}
         {menu && b ? (
@@ -66,7 +68,7 @@ export function MenuOnlyExperience({ slug, branchCode, initialMenu, design }: { 
               ) : pick(locale, b.name, b.nameAr)}</span>
               <span>{t('core.guest.menuOnly.note')}</span>
             </div>
-            <MenuBrowser designPage="menu" design={design} menu={menu} cart={NO_CART} onOpen={setProduct} ordering={false} />
+            <MenuBrowser intro={design?.sections ? intro : undefined} designPage="menu" design={design} menu={menu} cart={NO_CART} onOpen={setProduct} ordering={false} />
           </>
         ) : !error && <><p className="gx-fine" role="status">{t('core.guest.shell.loading')}</p><MenuSkeleton /></>}
         {/* Icons with the network's name; only https links on each network's own hosts (checked again inside). */}

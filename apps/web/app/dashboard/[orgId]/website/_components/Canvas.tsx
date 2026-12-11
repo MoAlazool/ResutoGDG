@@ -117,6 +117,12 @@ export function Canvas({ site, page = 'home', guestMenu, locale, device, selecte
   const tr = useCallback((key: string, vars?: Record<string, string | number>) =>
     formatMessage(dict?.[key] ?? messages?.en[key] ?? key, locale, vars), [dict, messages, locale]);
 
+  const guestDesign = page === 'home' ? undefined : site.guestPages?.[page];
+  const guestIntro = guestMenu && (guestDesign?.code
+    ? <GuestPageCode design={guestDesign} menu={guestMenu} locale={locale} title={guestMenu.org.name} />
+    : <Cover image={null} overline={locale === 'ar' ? guestMenu.org.nameAr ?? guestMenu.org.name : guestMenu.org.name}
+      title={loc(guestDesign?.heading, locale) || tr(page === 'menu' ? 'core.guest.menuOnly.title' : 'core.guest.cover.title')}
+      body={loc(guestDesign?.description, locale) || tr(page === 'menu' ? 'core.guest.menuOnly.body' : 'core.guest.cover.body')} />);
   return (
     <div ref={stage} className="ws-stage" data-device={device} data-zoom={zoom} data-ready={doc && messages ? '' : undefined}>
       {copyError && <div className="ws-stage-note"><Notice tone="danger">{t('studio.ws.canvasCopyError')}</Notice>
@@ -129,15 +135,10 @@ export function Canvas({ site, page = 'home', guestMenu, locale, device, selecte
             {page === 'home' ? <SiteView site={site} locale={locale} t={tr} preview /> : guestMenu && (
               <div className="gx">
                 <ConsumerHeader org={guestMenu.org} branch={guestMenu.branch} menuHref={null} reserveHref={null} />
-                <div className="site-block" data-sid="page-intro">
-                {site.guestPages?.[page]?.code
-                  ? <GuestPageCode design={site.guestPages[page]!} menu={guestMenu} locale={locale} title={guestMenu.org.name} />
-                  : <Cover image={null} overline={locale === 'ar' ? guestMenu.org.nameAr ?? guestMenu.org.name : guestMenu.org.name}
-                    title={loc(site.guestPages?.[page]?.heading, locale) || tr(page === 'menu' ? 'core.guest.menuOnly.title' : 'core.guest.cover.title')}
-                    body={loc(site.guestPages?.[page]?.description, locale) || tr(page === 'menu' ? 'core.guest.menuOnly.body' : 'core.guest.cover.body')} />}
-                </div>
+                {!guestDesign?.sections && <div className="gx-page-section site-block" data-sid="page-intro">{guestIntro}</div>}
                 <main className="gx-main">
-                  <MenuBrowser previewSections designPage={page} menu={guestMenu} design={site.guestPages?.[page]} cart={PREVIEW_CART}
+                  <MenuBrowser intro={guestDesign?.sections ? guestIntro : undefined}
+                    previewSections designPage={page} menu={guestMenu} design={guestDesign} cart={PREVIEW_CART}
                     ordering={page === 'order' && (guestMenu.branch.acceptsPickup || guestMenu.branch.acceptsDelivery)} onOpen={() => undefined} />
                 </main>
               </div>

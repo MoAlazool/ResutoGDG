@@ -2,11 +2,13 @@
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useState } from 'react';
+import type { GuestPageSection } from '@resuto/contracts';
 import { SECTION_KINDS } from '@resuto/contracts/lite';
 import { Icon, Skeleton, Tabs, useConfirm } from '@resuto/ui';
 import { useT } from '@/lib/i18n/client';
-import { addEntry, deleteEntry, moved, reorderEntry, visibilityEntry } from '@/lib/studio-history';
+import { addEntry, deleteEntry, moved, reorderEntry, visibilityEntry, websiteEntry } from '@/lib/studio-history';
 import { ArrowDown, ArrowUp } from './studio-icons';
+import { guestPageSections } from '@/components/guest/page-sections';
 import { GUEST_SECTIONS, studioPagePath } from './studio-pages';
 import type { SectionRow, Studio } from './types';
 
@@ -68,15 +70,60 @@ function Pages({ studio }: { studio: Studio }) {
   );
 }
 
+export function guestSectionTitle(section: GuestPageSection, locale: 'en' | 'ar', t: (key: string) => string) {
+  if (GUEST_SECTIONS.some((id) => id === section.id)) return t(`studio.pageDesign.section.${section.id}`);
+  return (locale === 'ar' ? section.title?.ar || section.title?.en : section.title?.en || section.title?.ar) || t('studio.kind.custom');
+}
+
 function GuestSections({ studio }: { studio: Studio }) {
-  const { t } = useT();
-  return <ol className="ws-list ws-sections" aria-label={t('studio.sections.title')}>
-    {GUEST_SECTIONS.map((id) => <li key={id} data-selected={studio.selected === id || undefined}>
-      <button type="button" className="ws-list-main ws-list-pick" onClick={() => studio.select(id)} aria-pressed={studio.selected === id}>
-        <strong>{t(`studio.pageDesign.section.${id}`)}</strong>
-      </button>
-    </li>)}
-  </ol>;
+  const { t, locale } = useT();
+  const [confirm, dialog] = useConfirm(locale);
+  if (studio.page === 'home') return null;
+  const page = studio.page;
+  const theme = studio.state.website.theme;
+  const design = theme.guestPages?.[page] ?? {};
+  const sections = guestPageSections(design);
+  const locked = !studio.canWrite || studio.hasUnsavedChanges || studio.isSaving;
+  const save = (label: string, next: GuestPageSection[]) => studio.edit(websiteEntry(label, { theme },
+    { theme: { ...theme, guestPages: { ...theme.guestPages, [page]: { ...design, sections: next } } } }));
+  const add = async () => {
+    const id = crypto.randomUUID();
+    if (await save(t('studio.ws.h.add', { kind: t('studio.kind.custom') }), [...sections, { id, visible: true }])) studio.select(id);
+  };
+  const remove = async (section: GuestPageSection) => {
+    if (!(await confirm({ title: t('studio.sections.deleteTitle'), body: t('studio.sections.deleteBody'), confirmLabel: t('action.delete'), tone: 'danger' }))) return;
+    if (await save(t('studio.ws.h.delete', { name: guestSectionTitle(section, locale, t) }), sections.filter((s) => s.id !== section.id))
+        && studio.selected === section.id) studio.select('page-intro');
+  };
+  return <div className="stack gap-12">
+    {dialog}
+    <ol className="ws-list ws-sections" aria-label={t('studio.sections.title')}>
+      {sections.map((section, index) => {
+        const name = guestSectionTitle(section, locale, t);
+        const builtIn = GUEST_SECTIONS.some((id) => id === section.id);
+        return <li key={section.id} data-hidden={!section.visible || undefined} data-selected={studio.selected === section.id || undefined}>
+          <button type="button" className="ws-list-main ws-list-pick" onClick={() => studio.select(section.id)} aria-pressed={studio.selected === section.id}>
+            <strong>{name}</strong>
+            {!section.visible && <span className="badge badge-warn">{t('studio.sections.hidden')}</span>}
+          </button>
+          {studio.canWrite && <span className="row gap-2 ws-section-actions">
+            <button type="button" className="btn btn-sm btn-ghost" disabled={locked || index === 0} aria-label={t('studio.sections.moveUp', { name })}
+              onClick={() => void save(t('studio.ws.h.move', { name }), moved(sections, index, -1))}><Icon icon={ArrowUp} size={14} /></button>
+            <button type="button" className="btn btn-sm btn-ghost" disabled={locked || index === sections.length - 1} aria-label={t('studio.sections.moveDown', { name })}
+              onClick={() => void save(t('studio.ws.h.move', { name }), moved(sections, index, 1))}><Icon icon={ArrowDown} size={14} /></button>
+            <button type="button" className="btn btn-sm btn-ghost" disabled={locked} aria-pressed={!section.visible}
+              onClick={() => void save(t(section.visible ? 'studio.ws.h.hide' : 'studio.ws.h.show', { name }), sections.map((s) => s.id === section.id ? { ...s, visible: !s.visible } : s))}>
+              {section.visible ? t('studio.sections.hide') : t('studio.sections.show')}
+            </button>
+            {!builtIn && <button type="button" className="btn btn-sm btn-ghost" disabled={locked} aria-label={`${t('action.delete')} ${name}`} onClick={() => void remove(section)}>✕</button>}
+          </span>}
+        </li>;
+      })}
+    </ol>
+    {studio.canWrite && <div><button type="button" className="btn btn-primary btn-sm" disabled={locked || sections.length >= 32} onClick={() => void add()}>
+      {t('studio.pageDesign.addSection')}
+    </button></div>}
+  </div>;
 }
 
 function Sections({ studio }: { studio: Studio }) {
