@@ -234,7 +234,7 @@ export class McpOAuthService {
       `insert into mcp_oauth_requests(client_id, redirect_uri, state, code_challenge, resource, scopes, expires_at)
        values ($1, $2, $3, $4, $5, $6, now() + make_interval(secs => $7)) returning id`,
       [client.client_id, redirectUri, state ?? null, challenge, resource, scopes, REQUEST_TTL_S]), 'mcp.oauth');
-    return { kind: 'consent', requestId: row.id, url: `${this.env.APP_ORIGIN.replace(/\/$/, '')}/dashboard/mcp-authorize?request=${row.id}` };
+    return { kind: 'consent', requestId: row.id, url: `${this.env.APP_ORIGIN.replace(/\/$/, '')}/connect/mcp?request=${row.id}` };
   }
 
   private async pending(tx: Tx, id: string) {

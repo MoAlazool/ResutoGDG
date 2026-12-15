@@ -126,7 +126,7 @@ describe('authorization requests', () => {
     expect(new URL(badScope.body.url).searchParams.get('error')).toBe('invalid_scope');
     const ok = await post('authorize', { ...good, scope: 'mcp:read' });
     expect(ok.body.kind).toBe('consent');
-    expect(ok.body.url).toBe(`http://app.test/dashboard/mcp-authorize?request=${ok.body.requestId}`);
+    expect(ok.body.url).toBe(`http://app.test/connect/mcp?request=${ok.body.requestId}`);
     // The consent screen needs a signed-in staff member and shows where the browser goes back to.
     expect((await t.http.get(`/v1/mcp/oauth/requests/${ok.body.requestId}`)).status).toBe(401);
     const shown = await t.http.get(`/v1/mcp/oauth/requests/${ok.body.requestId}`).set(auth(a.owner));

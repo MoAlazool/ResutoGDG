@@ -106,6 +106,7 @@ export function routeRoots(): Record<string, string[]> {
     dashboard: ['app/dashboard/layout.tsx', 'app/dashboard/page.tsx', 'app/dashboard/mcp-authorize', 'app/dashboard/oauth',
       `${DASHBOARD}/layout.tsx`, `${DASHBOARD}/loading.tsx`, `${DASHBOARD}/error.tsx`],
     'dashboard/home': [`${DASHBOARD}/page.tsx`, `${DASHBOARD}/_home`],
+    'connect/mcp': ['app/connect/mcp'],
     kitchen: ['app/kitchen'],
     driver: ['app/driver'],
   };

@@ -161,7 +161,7 @@ describe('OAuth 2.1 for MCP clients (official SDK client)', () => {
   it('connects through discovery, registration, PKCE consent and token exchange, then calls tools with the audience-bound token', async () => {
     const provider = new TestOAuthClient(['get_restaurant_profile', 'list_menu', 'query_data']);
     const { client } = await connectWithOAuth(provider);
-    expect(provider.consentUrl).toMatch(new RegExp(`^${APP_ORIGIN}/dashboard/mcp-authorize\\?request=[0-9a-f-]{36}$`));
+    expect(provider.consentUrl).toMatch(new RegExp(`^${APP_ORIGIN}/connect/mcp\\?request=[0-9a-f-]{36}$`));
     expect(provider.iss).toBe(ORIGIN);
     expect(String(provider.info!.client_id)).toMatch(/^rmoc_/);
     expect(provider.saved).toMatchObject({ token_type: 'Bearer', access_token: expect.stringMatching(/^rmat_/), refresh_token: expect.stringMatching(/^rmrt_/) });
