@@ -33,7 +33,7 @@ export const MCP_TOOL_NAMES = [
   // FT-17: menu, finance, payments (read-only, masked), delivery status and a bounded schema-based query (no SQL).
   'list_menu', 'get_finance_summary', 'list_payments', 'list_delivery_jobs', 'query_data',
   // 21-MCP: typed writes through change sets (the restaurant's approval policy decides: applied at once, approval, blocked).
-  'update_menu_item', 'set_item_price', 'toggle_availability', 'create_promotion',
+  'upload_image', 'create_menu_item', 'update_menu_item', 'set_item_price', 'toggle_availability', 'create_promotion',
   'get_website_draft', 'draft_website_change', 'publish_website_revision',
   'create_reservation', 'update_order_status', 'propose_changes',
 ] as const;
@@ -86,6 +86,8 @@ export const MCP_TOOLS: Record<McpToolName, McpToolMeta> = {
   list_payments: { title: 'List payments (read-only)', titleAr: 'عرض المدفوعات (قراءة فقط)', permission: 'payments:read', module: 'pay', sensitive: false, readOnly: true, ratePerMin: 30 },
   list_delivery_jobs: { title: 'Delivery status', titleAr: 'حالة التوصيل', permission: 'delivery:dispatch', module: 'driver', sensitive: false, readOnly: true, ratePerMin: 60 },
   query_data: { title: 'Query restaurant data (bounded)', titleAr: 'استعلام بيانات المطعم (محدود)', permission: 'analytics:read', module: 'core', sensitive: false, readOnly: true, ratePerMin: 30 },
+  upload_image: { title: 'Upload an image to the media library', titleAr: 'رفع صورة لمكتبة الوسائط', permission: 'studio:write', module: 'studio', sensitive: false, readOnly: false, ratePerMin: 6 },
+  create_menu_item: { title: 'Create a menu item', titleAr: 'إضافة صنف للقائمة', permission: 'menu:write', module: 'core', sensitive: false, readOnly: false, ratePerMin: 10, changeSet: true },
   update_menu_item: { title: 'Edit a menu item', titleAr: 'تعديل صنف في القائمة', permission: 'menu:write', module: 'core', sensitive: false, readOnly: false, ratePerMin: 20, changeSet: true, destructive: true },
   set_item_price: { title: 'Change a price', titleAr: 'تغيير سعر صنف', permission: 'menu:write', module: 'core', sensitive: false, readOnly: false, ratePerMin: 20, changeSet: true, destructive: true },
   toggle_availability: { title: 'Toggle availability (alias)', titleAr: 'تبديل التوفر (اسم بديل)', permission: 'menu:availability', module: 'core', sensitive: true, readOnly: false, ratePerMin: 10 },
@@ -148,7 +150,7 @@ export const MCP_GROUPS: Record<McpPermissionGroup, McpGroupMeta> = {
     title: 'Menu', titleAr: 'القائمة',
     description: 'Read the menu and stock, edit items, change prices and availability.',
     descriptionAr: 'قراءة القائمة والمخزون، وتعديل الأصناف وتغيير الأسعار والتوفر.',
-    tools: ['list_menu', 'get_inventory_status', 'list_low_stock', 'update_menu_item', 'set_item_price', 'update_product_availability',
+    tools: ['list_menu', 'get_inventory_status', 'list_low_stock', 'upload_image', 'create_menu_item', 'update_menu_item', 'set_item_price', 'update_product_availability',
       'toggle_availability', 'propose_changes'],
     policyGroups: ['menu', 'prices'],
   },
@@ -156,7 +158,7 @@ export const MCP_GROUPS: Record<McpPermissionGroup, McpGroupMeta> = {
     title: 'Website drafts', titleAr: 'مسودات الموقع',
     description: 'Read the website draft and add or edit sections. Visitors see nothing until it is published.',
     descriptionAr: 'قراءة مسودة الموقع وإضافة الأقسام أو تعديلها. لا يرى الزوار شيئًا قبل النشر.',
-    tools: ['get_website_draft', 'draft_website_change', 'propose_changes'], policyGroups: ['website_drafts'],
+    tools: ['upload_image', 'get_website_draft', 'draft_website_change', 'propose_changes'], policyGroups: ['website_drafts'],
   },
   website_publish: {
     title: 'Website publish', titleAr: 'نشر الموقع',
@@ -199,6 +201,7 @@ export const MCP_GROUPS: Record<McpPermissionGroup, McpGroupMeta> = {
 
 /** The single-op tool(s) that allow an op inside propose_changes: a composite call never does more than its tools. */
 export const MCP_OP_TOOLS: Record<ChangeOpType, readonly McpToolName[]> = {
+  'menu.item.create': ['create_menu_item'],
   'menu.item.update': ['update_menu_item'],
   'menu.item.price.set': ['set_item_price'],
   'menu.item.availability.set': ['update_product_availability', 'toggle_availability'],

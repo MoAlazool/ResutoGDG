@@ -1,5 +1,6 @@
 import 'reflect-metadata';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import * as upload from '../src/modules/mcp/tools/upload';
+import { vi, afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { JwtService } from '../src/common/auth/jwt.service';
 import { TenantContext } from '../src/common/auth/context';
 import { DbService } from '../src/common/db/db.service';
@@ -425,4 +426,34 @@ describe('database-backed MCP sessions', () => {
     expect(await t.app.get(McpJobs).cleanupSessions()).toBeGreaterThanOrEqual(1);
     expect(await count(`select count(*)::int as n from mcp_sessions where id = $1`, [s2])).toBe(0);
   });
+});
+
+it('uploads a ChatGPT file, reuses it for a hidden dish and draft, and rejects another tenant’s image', async () => {
+  const c = await createClient(a, { allowedTools: [...ALL, 'create_menu_item', 'upload_image'] });
+  const call = (name: string, input = {}) => tool(c.key, a.orgId, name, input);
+  const file = { file_id: 'file_test', download_url: 'https://files.oaiusercontent.com/test' };
+  expect((await call('upload_image', { file: { ...file, download_url: 'http://localhost/test' } })).status).toBe(422);
+  const mock = vi.spyOn(upload, 'prepareImage').mockImplementationOnce((storage, ctx) => storage.store(ctx, {
+    bytes: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aZkAAAAASUVORK5CYII=', 'base64'),
+    contentType: 'image/png', folder: 'studio',
+  }));
+  const saved = await call('upload_image', { file, alt: 'Dish' });
+  mock.mockRestore();
+  expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+  const imageMediaId = saved.body.output.mediaId;
+  expect((await call('upload_image', { file, alt: 'Dish' })).body).toMatchObject({ replayed: true, output: { mediaId: imageMediaId } });
+  const listed = await call('list_menu');
+  const categoryId = listed.body.output.items[0].categoryId;
+  const dish = { categoryId, name: 'New special', priceMinor: 12000, imageMediaId };
+  const created = await call('create_menu_item', dish);
+  expect(created.status, JSON.stringify(created.body)).toBe(200);
+  const productId = created.body.output.ops[0].result.productId;
+  expect(await sql('select image_media_id, is_active from products where id = $1', [productId]))
+    .toEqual([{ image_media_id: imageMediaId, is_active: false }]);
+  const edit = await call('update_menu_item', { productId: menu.products.fries, imageMediaId });
+  expect(edit.body.output.status).toBe('applied');
+  const other = await createClient(b);
+  expect((await tool(other.key, b.orgId, 'update_menu_item', { productId: menuB.products.fries, imageMediaId })).status).toBe(404);
+  const draft = await call('draft_website_change', { kind: 'about', content: { mediaId: imageMediaId } });
+  expect(draft.body.output.status).toBe('applied');
 });

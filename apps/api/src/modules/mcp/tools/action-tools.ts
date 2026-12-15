@@ -58,6 +58,13 @@ const availability = (description: string): Parameters<typeof defineTool<'update
 });
 
 export const actionTools: McpTool[] = [
+  defineTool('upload_image', {
+    description: 'Save a ChatGPT image file (PNG, JPEG, WebP, max 15 MB) to the restaurant media library. Does not publish or change a dish. Use the returned mediaId in draft_website_change content.mediaId or as imageMediaId in create_menu_item or update_menu_item. Never invent file links.',
+    async handler(tx, ctx, input, ports) {
+      if (!ports.recordImage) throw new Error('Missing prepared image');
+      return ports.recordImage(tx, input.alt);
+    },
+  }),
   defineTool('create_customer_segment', {
     description: 'Create a customer segment as a draft in Resuto Marketing (source "mcp"). Creating a segment never contacts anyone.',
     async handler(tx, ctx, input, ports) {

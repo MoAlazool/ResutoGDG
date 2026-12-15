@@ -92,7 +92,7 @@ export const dataTools: McpTool[] = [
       const cur = decodeCursor(input.cursor, 3);
       const pattern = input.query ? `%${escapeLike(input.query)}%` : null;
       const rows = await tx.query<any>(
-        `select p.id, p.name, p.name_ar, p.price_minor, p.dietary, p.allergens, p.track_stock, c.name as category, c.name_ar as category_ar, c.sort_order, p.sort_order as psort,
+        `select p.id, p.name, p.name_ar, p.price_minor, p.dietary, p.allergens, p.track_stock, p.category_id, p.image_media_id, c.name as category, c.name_ar as category_ar, c.sort_order, p.sort_order as psort,
                 (${OFFERED_SQL} and not ${SOLD_OUT_SQL}) as branch_available, s.price_override_minor, s.stock_qty,
                 (select coalesce(array_agg(s.branch_id::text order by s.branch_id), '{}') from product_branch_settings s
                   where s.product_id = p.id and (not ${OFFERED_SQL} or ${SOLD_OUT_SQL}) and ($3::uuid[] is null or s.branch_id = any($3))) as unavailable_at,
@@ -111,7 +111,7 @@ export const dataTools: McpTool[] = [
       const items = rows.map((r) => {
         const available = input.branchId ? r.branch_available ?? true : null;
         return {
-          productId: r.id, name: r.name, nameAr: r.name_ar, category: r.category, categoryAr: r.category_ar,
+          productId: r.id, name: r.name, nameAr: r.name_ar, categoryId: r.category_id, imageMediaId: r.image_media_id, category: r.category, categoryAr: r.category_ar,
           priceMinor: Number(input.branchId && r.price_override_minor !== null ? r.price_override_minor : r.price_minor), basePriceMinor: Number(r.price_minor),
           available, unavailableAtBranchIds: r.unavailable_at as string[], stockQty: input.branchId && r.track_stock ? r.stock_qty ?? null : null,
           dietary: r.dietary ?? [], allergens: r.allergens ?? [], modifierGroups: r.groups, _sort: [r.sort_order, r.psort, r.id],

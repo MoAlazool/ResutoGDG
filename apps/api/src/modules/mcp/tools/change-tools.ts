@@ -27,8 +27,12 @@ const headline = (c: any): string | null => {
 const CHANGE_NOTE = 'Goes through the restaurant\'s approval policy: it applies at once, waits for a team member (approval_required: poll get_approval_status with the changeSetId) or is refused. previewOnly: true shows the before/after without proposing.';
 
 export const changeTools: McpTool[] = [
+  defineTool('create_menu_item', {
+    description: `Create a dish in an existing category. Hidden unless isActive is true. Upload the image first with upload_image. ${CHANGE_NOTE}`,
+    changes: (i) => single('Create a menu item', 'menu.item.create', i),
+  }),
   defineTool('update_menu_item', {
-    description: `Edit a menu item: name, Arabic name, descriptions, or whether it is listed. ${CHANGE_NOTE}`,
+    description: `Edit a menu item: imageMediaId from upload_image, name, Arabic name, descriptions, or whether it is listed. ${CHANGE_NOTE}`,
     changes: (i) => single('Edit a menu item', 'menu.item.update', i),
   }),
 

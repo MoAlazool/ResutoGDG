@@ -165,14 +165,25 @@ export const mcpToolInputs = {
     cursor,
   }),
   query_data: queryDataInput,
+  upload_image: z.object({
+    file: z.object({ download_url: z.string().min(1).max(16384), file_id: z.string().min(1).max(512),
+      mime_type: z.string().optional(), file_name: z.string().optional() }).strict(),
+    alt: text(200).optional(),
+  }).strict(),
+  create_menu_item: withControls({
+    categoryId: uuid.describe('Category id from list_menu'), name: text(120), nameAr: localized(120).optional(),
+    priceMinor: z.number().int().min(1).max(100_000_000), description: localized(1000).optional(), descriptionAr: localized(1000).optional(),
+    imageMediaId: uuid.optional().describe('mediaId from upload_image'), isActive: z.boolean().optional().describe('Defaults to hidden. Only list with explicit user consent.'),
+  }),
   update_menu_item: withControls({
+    imageMediaId: uuid.optional().describe('mediaId from upload_image'),
     productId: uuid.describe('Product id (from list_menu)'),
     name: text(120).optional(),
     nameAr: localized(120).optional().describe('Arabic name'),
     description: localized(1000).optional(),
     descriptionAr: localized(1000).optional().describe('Arabic description'),
     isActive: z.boolean().optional().describe('false hides the item from the menu everywhere'),
-  }).refine((v) => ['name', 'nameAr', 'description', 'descriptionAr', 'isActive'].some((k) => (v as Record<string, unknown>)[k] !== undefined),
+  }).refine((v) => ['imageMediaId', 'name', 'nameAr', 'description', 'descriptionAr', 'isActive'].some((k) => (v as Record<string, unknown>)[k] !== undefined),
     { message: 'Change at least one field', path: ['name'] }),
   set_item_price: withControls({
     productId: uuid.describe('Product id (from list_menu)'),
@@ -189,7 +200,7 @@ export const mcpToolInputs = {
   draft_website_change: withControls({
     sectionId: uuid.optional().describe('Edit this section (id from get_website_draft). Omit to add a new section.'),
     kind: z.enum(SECTION_KINDS).optional().describe('New sections: the section kind'),
-    content: sectionContent.optional().describe('Localized text is {"en": "...", "ar": "..."}; productIds must be this restaurant\'s menu items. For bespoke design requests on an offers or custom section, write content.code.html and content.code.css. {{headline}}, {{body}} and {{#products}}…{{/products}} are supported. Inside the loop use {{name}}, {{description}}, {{price}} and {{#discount}}…{{oldPrice}}…{{/discount}}. Bind prices to these tokens. Code is HTML/CSS only, scripts and network access are disabled. Preserve other content fields and save to the draft for Studio preview.'),
+    content: sectionContent.optional().describe('Use mediaId from upload_image for a section image. Localized text is {"en": "...", "ar": "..."}; productIds must be this restaurant\'s menu items. For bespoke design requests on an offers or custom section, write content.code.html and content.code.css. {{headline}}, {{body}} and {{#products}}…{{/products}} are supported. Inside the loop use {{name}}, {{description}}, {{price}} and {{#discount}}…{{oldPrice}}…{{/discount}}. Bind prices to these tokens. Code is HTML/CSS only, scripts and network access are disabled. Preserve other content fields and save to the draft for Studio preview.'),
     isVisible: z.boolean().optional(),
   }).superRefine((v, ctx) => {
     if (v.sectionId) {
@@ -356,7 +367,7 @@ export const mcpToolOutputs = {
   list_menu: z.object({
     currency: z.string(), branchId: nullableString,
     items: z.array(z.object({
-      productId: z.string(), name: z.string(), nameAr: nullableString, category: z.string(), categoryAr: nullableString,
+      productId: z.string(), name: z.string(), nameAr: nullableString, categoryId: uuid, imageMediaId: uuid.nullable(), category: z.string(), categoryAr: nullableString,
       priceMinor: money, basePriceMinor: money, available: z.boolean().nullable(), unavailableAtBranchIds: z.array(z.string()),
       stockQty: z.number().int().nullable(), dietary: z.array(z.string()), allergens: z.array(z.string()), modifierGroups: z.number().int(),
     })),
@@ -392,6 +403,8 @@ export const mcpToolOutputs = {
     columns: z.array(z.string()), rows: z.array(z.record(z.string(), z.union([z.string(), z.number(), z.null()]))),
     truncated: z.boolean(), method: z.literal('deterministic_sql'), definition: z.string(),
   }),
+  upload_image: z.object({ mediaId: uuid, contentType: z.string(), byteSize: z.number() }),
+  create_menu_item: changeSetToolOutput,
   update_menu_item: changeSetToolOutput,
   set_item_price: changeSetToolOutput,
   toggle_availability: approvalRequestedOutput,

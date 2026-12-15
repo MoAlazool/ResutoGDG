@@ -14,7 +14,7 @@ type AvailabilitySet = ChangeOpInput<'menu.item.availability.set'>;
 type DiscountSet = ChangeOpInput<'product.discount.set'>;
 
 const FIELDS: Array<[keyof Omit<ItemUpdate, 'productId'>, string, string]> = [
-  ['name', 'name', 'Name'], ['nameAr', 'name_ar', 'Arabic name'], ['description', 'description', 'Description'],
+  ['imageMediaId', 'image_media_id', 'Image'], ['name', 'name', 'Name'], ['nameAr', 'name_ar', 'Arabic name'], ['description', 'description', 'Description'],
   ['descriptionAr', 'description_ar', 'Arabic description'], ['isActive', 'is_active', 'Listed'],
 ];
 /** A price may move at most this factor up or down in one change (guards against a misplaced digit). */
@@ -22,7 +22,7 @@ const MAX_PRICE_FACTOR = 10;
 
 async function product(tx: Tx, ctx: TenantContext, productId: string, lock: boolean) {
   const row = await tx.maybeOne<any>(
-    `select id, name, name_ar, description, description_ar, is_active, price_minor, currency, version from products
+    `select id, image_media_id, name, name_ar, description, description_ar, is_active, price_minor, currency, version from products
       where org_id = $1 and id = $2 ${lock ? 'for update' : ''}`, [ctx.orgId, productId]);
   if (!row) throw notFound('Product');
   return row;
@@ -31,10 +31,36 @@ async function product(tx: Tx, ctx: TenantContext, productId: string, lock: bool
 const show = (v: unknown) => (v === null || v === undefined ? null : typeof v === 'boolean' ? (v ? 'yes' : 'no') : String(v));
 
 export function menuOps(deps: { menu: MenuService; availability: () => MenuAvailabilityPort | null }): OpHandler[] {
+  async function validateImage(tx: Tx, ctx: TenantContext, id?: string) {
+    if (!id) return;
+    if (ctx.branchIds !== null) throw invalid('branch_scope', 'Changing a shared menu image requires access to all branches');
+    if (!await tx.maybeOne(`select 1 from media_assets where org_id = $1 and id = $2 and source = 'upload'
+      and content_type like 'image/%' and split_part(path, '/', 2) in ('studio', 'menu') for key share`, [ctx.orgId, id])) throw notFound('Menu image');
+  }
+  const itemCreate: OpHandler<ChangeOpInput<'menu.item.create'>> = {
+    type: 'menu.item.create', meta: CHANGE_OPS['menu.item.create'], input: changeOpInputs['menu.item.create'],
+    async validate(tx, ctx, input) {
+      if (ctx.branchIds !== null) throw invalid('branch_scope', 'Creating a dish requires access to all branches');
+      if (!await tx.maybeOne('select 1 from menu_categories where org_id = $1 and id = $2', [ctx.orgId, input.categoryId])) throw notFound('Category');
+      await validateImage(tx, ctx, input.imageMediaId);
+    },
+    async snapshot() { return { target: null, version: null, before: null }; },
+    async preview(tx, ctx, input) {
+      const after = { ...input, isActive: input.isActive ?? false };
+      return { summary: `Create menu item "${input.name}"`, after,
+        changes: Object.entries(after).map(([label, value]) => ({ label, before: null, after: show(value) ?? '' })) };
+    },
+    async applyLocal(tx, ctx, input) {
+      const { imageMediaId, ...dish } = input;
+      const row = await deps.menu.createProductTx(tx, ctx, { ...dish, isActive: dish.isActive ?? false }, imageMediaId);
+      return { productId: row.id };
+    },
+  };
   const itemUpdate: OpHandler<ItemUpdate> = {
     type: 'menu.item.update', meta: CHANGE_OPS['menu.item.update'], input: changeOpInputs['menu.item.update'],
     async validate(tx, ctx, input) {
       await product(tx, ctx, input.productId, false);
+      await validateImage(tx, ctx, input.imageMediaId);
     },
     async snapshot(tx, ctx, input, lock) {
       const p = await product(tx, ctx, input.productId, lock);
@@ -183,5 +209,5 @@ export function menuOps(deps: { menu: MenuService; availability: () => MenuAvail
     },
   };
 
-  return [itemUpdate, priceSet, availabilitySet, discountSet];
+  return [itemCreate, itemUpdate, priceSet, availabilitySet, discountSet];
 }

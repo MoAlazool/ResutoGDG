@@ -1,3 +1,5 @@
+import { StorageService } from '../../common/storage/storage.service';
+import { prepareImage } from './tools/upload';
 import { Inject, Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import {
   CHANGE_OPS, MCP_OP_TOOLS, MCP_TOOLS, ROLE_PERMISSIONS, type ChangeOpGroup, type ChangeOpType, type ChangePolicyMode,
@@ -108,6 +110,7 @@ export class McpExecutionService implements OnModuleInit {
     private readonly entitlements: EntitlementsService,
     private readonly limiter: RateLimiter,
     private readonly changes: ChangesService,
+    private readonly storage: StorageService,
     private readonly planLimits: PlanLimitsService,
     @Optional() @Inject(CHECKOUT_PORT) checkout?: CheckoutPort,
     @Optional() @Inject(SEGMENTS_PORT) segments?: SegmentsPort,
@@ -166,7 +169,7 @@ export class McpExecutionService implements OnModuleInit {
           title: tool.meta.title, readOnlyHint: tool.meta.readOnly, destructiveHint: tool.meta.sensitive || !!tool.meta.destructive,
           // Change tools are idempotent per idempotencyKey (or their parameters when no key is given).
           idempotentHint: tool.meta.readOnly || !!tool.meta.changeSet,
-          openWorldHint: tool.name === 'request_campaign_send' || tool.name === 'create_payment_link',
+          openWorldHint: tool.name === 'upload_image' || tool.name === 'request_campaign_send' || tool.name === 'create_payment_link',
         },
         sensitive: tool.meta.sensitive,
       };
@@ -242,16 +245,28 @@ export class McpExecutionService implements OnModuleInit {
       if (tool.meta.sensitive) return await this.requestApproval(ctx, caller, tool, input, inputHash, started, via, auditCtx);
       if (tool.changes) return await this.proposeChanges(ctx, caller, tool, input, inputHash, started, via, auditCtx);
 
+      let ports = this.ports;
+      const scope = `mcp:${caller.clientId}:${tool.name}`;
+      const hasResult = (tx: Tx) => tx.maybeOne(
+        'select 1 from idempotency_keys where org_id = $1 and scope = $2 and key = $3 and response is not null',
+        [ctx.orgId, scope, inputHash]);
+      if (tool.name === 'upload_image' && !await this.db.scoped(ctx, hasResult)) {
+        const stored = await prepareImage(this.storage, ctx, input.file.download_url);
+        ports = { ...ports, recordImage: async (tx, alt) => {
+          const media = await this.storage.record(tx, ctx, stored, { alt });
+          await this.audit.record(tx, ctx, { action: 'media.uploaded', entityType: 'media_asset', entityId: media.id,
+            metadata: { contentType: media.contentType, bytes: media.byteSize } });
+          return { mediaId: media.id, contentType: media.contentType, byteSize: media.byteSize };
+        } };
+      }
       return await this.db.scoped(ctx, async (tx) => {
         let replayed = false;
         let output: unknown;
         if (tool.meta.readOnly) {
           output = await tool.handler(tx, ctx, input, this.ports);
         } else {
-          const scope = `mcp:${caller.clientId}:${tool.name}`;
-          replayed = !!(await tx.maybeOne(`select 1 from idempotency_keys where org_id = $1 and scope = $2 and key = $3 and response is not null`,
-            [ctx.orgId, scope, inputHash]));
-          output = await this.idempotency.run(tx, ctx.orgId, scope, inputHash, input, () => tool.handler(tx, ctx, input, this.ports));
+          replayed = !!await hasResult(tx);
+          output = await this.idempotency.run(tx, ctx.orgId, scope, inputHash, input, () => tool.handler(tx, ctx, input, ports));
         }
         const checked = this.checkOutput(tool, output);
         await this.record(tx, ctx, auditCtx, { clientId: caller.clientId, tool: tool.name, inputHash, outcome: 'ok', started, via,

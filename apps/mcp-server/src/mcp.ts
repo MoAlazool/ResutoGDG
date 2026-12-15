@@ -54,6 +54,7 @@ export function toCallToolResult(result: ToolCallResponse | ApiError): CallToolR
 
 export function toMcpTool(t: ToolDescriptor): Tool {
   return {
+    ...(t.name === 'upload_image' ? { _meta: { 'openai/fileParams': ['file'] } } : {}),
     name: t.name,
     title: t.title,
     description: t.description,

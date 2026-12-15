@@ -26,7 +26,7 @@ export interface MenuAvailabilityInput {
 }
 
 const PRODUCT_COLUMNS: Record<string, string> = {
-  categoryId: 'category_id', name: 'name', nameAr: 'name_ar', description: 'description', descriptionAr: 'description_ar',
+  imageMediaId: 'image_media_id', categoryId: 'category_id', name: 'name', nameAr: 'name_ar', description: 'description', descriptionAr: 'description_ar',
   priceMinor: 'price_minor', costMinor: 'cost_minor', station: 'station', prepMinutes: 'prep_minutes', spiceLevel: 'spice_level',
   dietary: 'dietary', allergens: 'allergens', ingredients: 'ingredients', calories: 'calories', imageUrl: 'image_url',
   isActive: 'is_active', trackStock: 'track_stock', sortOrder: 'sort_order', externalRef: 'external_ref',
@@ -259,24 +259,30 @@ export class MenuService {
   async createProduct(ctx: TenantContext, input: ProductInput): Promise<Product> {
     const urls = this.storage.urls(MENU_IMAGE_TTL_SECONDS);
     const product = await this.db.scoped(ctx, async (tx) => {
-      const cat = await tx.maybeOne<{ id: string; default_station: string | null }>('select id, default_station from menu_categories where id = $1', [input.categoryId]);
-      if (!cat) throw notFound('Category');
-      const org = await tx.one<{ currency: string }>('select currency from organizations where id = $1', [ctx.orgId]);
-      const { next } = await tx.one<{ next: number }>('select coalesce(max(sort_order) + 1, 0)::int as next from products where category_id = $1', [input.categoryId]);
-      const row = await tx.one<{ id: string }>(
-        `insert into products(org_id, category_id, name, name_ar, description, description_ar, price_minor, cost_minor, currency, station,
-            prep_minutes, spice_level, dietary, allergens, ingredients, calories, image_url, is_active, track_stock, sort_order, external_ref)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21) returning id`,
-        [ctx.orgId, input.categoryId, input.name, input.nameAr ?? null, input.description ?? null, input.descriptionAr ?? null,
-          input.priceMinor, input.costMinor ?? null, org.currency, input.station ?? cat.default_station ?? 'Kitchen',
-          input.prepMinutes ?? null, input.spiceLevel ?? 0, input.dietary ?? [], input.allergens ?? [], input.ingredients ?? [],
-          input.calories ?? null, input.imageUrl ?? null, input.isActive ?? true, input.trackStock ?? false, input.sortOrder ?? next,
-          input.externalRef ?? null]);
-      await this.changed(tx, ctx, 'menu.product.created', 'product', row.id);
+      const row = await this.createProductTx(tx, ctx, input);
       return (await this.loadProducts(tx, ctx, [row.id], urls))[0]!;
     });
     await urls.resolve();
     return product;
+  }
+
+  async createProductTx(tx: Tx, ctx: TenantContext, input: ProductInput, imageMediaId?: string) {
+    const cat = await tx.maybeOne<{ id: string; default_station: string | null }>('select id, default_station from menu_categories where id = $1', [input.categoryId]);
+    if (!cat) throw notFound('Category');
+    const org = await tx.one<{ currency: string }>('select currency from organizations where id = $1', [ctx.orgId]);
+    const { next } = await tx.one<{ next: number }>('select coalesce(max(sort_order) + 1, 0)::int as next from products where category_id = $1', [input.categoryId]);
+    const row = await tx.one<{ id: string }>(
+      `insert into products(org_id, category_id, name, name_ar, description, description_ar, price_minor, cost_minor, currency, station,
+          prep_minutes, spice_level, dietary, allergens, ingredients, calories, image_url, is_active, track_stock, sort_order, external_ref)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21) returning id`,
+      [ctx.orgId, input.categoryId, input.name, input.nameAr ?? null, input.description ?? null, input.descriptionAr ?? null,
+        input.priceMinor, input.costMinor ?? null, org.currency, input.station ?? cat.default_station ?? 'Kitchen',
+        input.prepMinutes ?? null, input.spiceLevel ?? 0, input.dietary ?? [], input.allergens ?? [], input.ingredients ?? [],
+        input.calories ?? null, input.imageUrl ?? null, input.isActive ?? true, input.trackStock ?? false, input.sortOrder ?? next,
+        input.externalRef ?? null]);
+    if (imageMediaId) await tx.query('update products set image_media_id = $2 where id = $1', [row.id, imageMediaId]);
+    await this.changed(tx, ctx, 'menu.product.created', 'product', row.id);
+    return row;
   }
 
   async updateProduct(ctx: TenantContext, id: string, input: ProductUpdate): Promise<Product> {
@@ -294,7 +300,7 @@ export class MenuService {
    * A product edit inside the caller's transaction (the editor above, and change sets). `version` is the version the
    * editor loaded (mismatch: 409 stale_product); null when the caller checked the version itself under the same lock.
    */
-  async patchProductTx(tx: Tx, ctx: TenantContext, id: string, patch: Omit<ProductUpdate, 'version'>, version: number | null): Promise<{ version: number }> {
+  async patchProductTx(tx: Tx, ctx: TenantContext, id: string, patch: Omit<ProductUpdate, 'version'> & { imageMediaId?: string }, version: number | null): Promise<{ version: number }> {
     const entries = Object.entries(patch).filter(([k, v]) => PRODUCT_COLUMNS[k] && v !== undefined);
     const current = await tx.maybeOne<{ version: number; price_minor: number }>('select version, price_minor from products where id = $1 and org_id = $2 for update', [id, ctx.orgId]);
     if (!current) throw notFound('Product');
@@ -304,7 +310,7 @@ export class MenuService {
     // A regular price edit ends a dish discount (21-STUDIO): the struck-through "was" price would no longer be true.
     const endsDiscount = patch.priceMinor !== undefined && patch.priceMinor !== current.price_minor;
     await tx.query(
-      `update products set ${entries.map(([k], i) => `${PRODUCT_COLUMNS[k]} = $${i + 2}`).join(', ')}${endsDiscount ? ', compare_at_price_minor = null' : ''},
+      `update products set ${entries.map(([k], i) => `${PRODUCT_COLUMNS[k]} = $${i + 2}`).join(', ')}${patch.imageMediaId ? ', image_url = null' : ''}${endsDiscount ? ', compare_at_price_minor = null' : ''},
               version = version + 1 where id = $1`,
       [id, ...entries.map(([, v]) => v)]);
     await this.changed(tx, ctx, 'menu.product.updated', 'product', id, {

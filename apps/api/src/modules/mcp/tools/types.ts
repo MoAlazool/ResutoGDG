@@ -8,6 +8,7 @@ import type { CampaignSendPort, MenuAvailabilityPort } from '../mcp.ports';
 
 /** Ports bound by other modules (each may be missing while modules are developed in parallel). */
 export interface McpPortSet {
+  recordImage?: (tx: Tx, alt?: string) => Promise<{ mediaId: string; contentType: string; byteSize: number }>;
   checkout: CheckoutPort | null;
   segments: SegmentsPort | null;
   campaigns: CampaignsPort | null;

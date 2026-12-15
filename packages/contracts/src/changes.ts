@@ -39,7 +39,7 @@ export const CHANGE_POLICY_MODES = ['auto', 'approval', 'blocked'] as const;
 export type ChangePolicyMode = (typeof CHANGE_POLICY_MODES)[number];
 
 export const CHANGE_OP_TYPES = [
-  'menu.item.update', 'menu.item.price.set', 'menu.item.availability.set',
+  'menu.item.create', 'menu.item.update', 'menu.item.price.set', 'menu.item.availability.set',
   'product.discount.set',
   'promotion.create',
   'website.section.add', 'website.section.update', 'website.publish',
@@ -62,6 +62,7 @@ export interface ChangeOpMeta {
 }
 
 export const CHANGE_OPS: Record<ChangeOpType, ChangeOpMeta> = {
+  'menu.item.create': { title: 'Create a menu item', titleAr: 'إضافة صنف', group: 'menu', permission: 'menu:write', module: 'core', kind: 'local', reversible: false },
   'menu.item.update': { title: 'Edit a menu item', titleAr: 'تعديل صنف', group: 'menu', permission: 'menu:write', module: 'core', kind: 'local', reversible: false },
   'menu.item.price.set': { title: 'Change a price', titleAr: 'تغيير سعر', group: 'prices', permission: 'menu:write', module: 'core', kind: 'local', reversible: false },
   'menu.item.availability.set': { title: 'Change availability', titleAr: 'تغيير التوفر', group: 'menu', permission: 'menu:availability', module: 'core', kind: 'local', reversible: false },
@@ -123,6 +124,7 @@ export const ORDER_TARGETS_BY_ROLE: Partial<Record<Role, readonly (typeof CHANGE
 // Op inputs
 // ---------------------------------------------------------------------------
 const productFields = z.object({
+  imageMediaId: uuid.optional(),
   name: text(120).optional(),
   nameAr: optionalText(120),
   description: optionalText(1000),
@@ -131,6 +133,7 @@ const productFields = z.object({
 });
 
 export const changeOpInputs = {
+  'menu.item.create': productFields.extend({ categoryId: uuid, name: text(120), priceMinor: z.number().int().min(1).max(100_000_000) }).strict(),
   'menu.item.update': productFields.extend({ productId: uuid }).strict()
     .refine((v) => Object.keys(v).some((k) => k !== 'productId' && (v as Record<string, unknown>)[k] !== undefined),
       { message: 'Change at least one field', path: ['name'] }),
@@ -178,7 +181,7 @@ const opRequest = <T extends ChangeOpType>(type: T) => z.object({ type: z.litera
 
 /** One requested operation: a type and its typed input. */
 export const changeOpRequest = z.discriminatedUnion('type', [
-  opRequest('menu.item.update'), opRequest('menu.item.price.set'), opRequest('menu.item.availability.set'),
+  opRequest('menu.item.create'), opRequest('menu.item.update'), opRequest('menu.item.price.set'), opRequest('menu.item.availability.set'),
   opRequest('product.discount.set'),
   opRequest('promotion.create'),
   opRequest('website.section.add'), opRequest('website.section.update'), opRequest('website.publish'),

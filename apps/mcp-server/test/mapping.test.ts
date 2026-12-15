@@ -74,3 +74,12 @@ describe('configuration', () => {
     expect(c.allowedOrigins).toEqual(['https://claude.ai', 'https://chatgpt.com']);
   });
 });
+
+it('declares the image input as a ChatGPT file parameter', () => {
+  const tool = toMcpTool({
+    name: 'upload_image', title: 'Upload', description: 'Upload image', sensitive: false,
+    inputSchema: { type: 'object', properties: {} }, outputSchema: { type: 'object', properties: {} },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  });
+  expect(tool._meta).toEqual({ 'openai/fileParams': ['file'] });
+});
